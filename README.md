@@ -97,7 +97,7 @@ Die Installation dauert etwa 30 Minuten. Du brauchst dafür keine Programmierken
 ### Schritt 1: Paket herunterladen
 
 Öffne rechts auf dieser Seite **Releases** und lade bei der neuesten Version die Datei
-**`workspace-1.0.1-neuinstallation.zip`** herunter.
+**`workspace-1.0.2-neuinstallation.zip`** herunter.
 
 > ⚠️ Nimm **nicht** den grünen Knopf „Code → Download ZIP“. Darin fehlen wichtige Teile, und die Installation funktioniert damit nicht.
 

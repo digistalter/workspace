@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.0.2 – 7. Dezember 2026
+
+- **Notizen:** Formatleiste am Computer als schmale Seitenleiste rechts, am Handy als Zeile über der Tastatur; die Absatzart wählst du über „Aa“
+- **Notizen am Handy:** beim Schreiben kein leerer Streifen mehr unten, Tabellenknöpfe überdecken die Formatleiste nicht mehr
+
 ## 1.0.1 – 7. Dezember 2026
 
 - **Notizen:** aufgeräumte Oberfläche am Handy und am Computer; Liste nach Heute, Diese Woche und Früher, Suche in der Kopfzeile, Formatleiste über der Tastatur
