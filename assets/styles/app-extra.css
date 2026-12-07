@@ -258,22 +258,22 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width
 .kinds.three button { padding: 12px 6px; font-size: 14px; }
 .kinds.three small { font-size: 12px; color: var(--muted); font-weight: 400; }
 
-/* Notizen: Formatleiste schwebt rechts neben dem Text, senkrecht */
+/* Notizen: Formatleiste als schmale Seitenleiste am rechten Rand, wie die Navigation links */
 .ned { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.notes .nbody:has(.ntools) { padding-right: 98px; }
-.ntools { position: fixed; right: 24px; top: 50%; transform: translateY(-50%); z-index: 20; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px; background: var(--paper); border: 1px solid var(--line-soft); border-radius: 25px; box-shadow: var(--sh-lg); }
-@media (max-height: 640px) { .ntools { top: 144px; transform: none; } }
+.notes .cdetail:has(.ntools) { position: relative; overflow: hidden; padding-right: 57px; }
+.notes .cdetail:has(.ntools) .nbody { overflow: auto; }
+.ntools { position: absolute; top: 0; right: 0; bottom: 0; z-index: 4; width: 57px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 0; background: var(--rail); border-left: 1px solid var(--line-soft); }
 .ntools .ndone, .ntools .nfill { display: none; }
-.nsep { width: 20px; height: 1px; background: var(--line-soft); margin: 4px 0; flex: none; }
-.ntb { width: 36px; height: 36px; flex: none; border: 0; background: none; border-radius: 12px; color: var(--ink-2); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font: inherit; font-size: 15px; transition: background .12s; }
+.nsep { width: 20px; height: 1px; background: var(--line-soft); margin: 5px 0; flex: none; }
+.ntb { width: 36px; height: 36px; flex: none; border: 0; background: none; border-radius: var(--r-sm); color: var(--ink-2); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font: inherit; font-size: 15px; }
 .ntb:hover { background: var(--fill); } .ntb.on { background: var(--accent-soft); color: var(--accent-ink); }
 .ntb[disabled] { opacity: .5; cursor: default; }
-.ntb.naa { font-weight: 600; font-size: 14.5px; }
-/* Absatzart: kleines Menü links neben „Aa“ */
-.nbks { position: absolute; right: calc(100% + 10px); top: 0; display: flex; flex-direction: column; gap: 2px; padding: 6px; min-width: 200px; background: var(--paper); border: 1px solid var(--line-soft); border-radius: 18px; box-shadow: var(--sh-lg); }
-.nbk { display: flex; align-items: center; height: 38px; padding: 0 12px; border: 0; border-radius: 12px; background: none; color: var(--ink); font: inherit; font-size: 14.5px; text-align: left; cursor: pointer; white-space: nowrap; }
+.ntb.naa { font-weight: 600; font-size: 14px; }
+/* Absatzart: Menü links neben „Aa“, wie die übrigen Menüs */
+.nbks { position: absolute; right: calc(100% + 6px); top: 10px; display: flex; flex-direction: column; padding: 6px; min-width: 200px; background: var(--paper); border: 1px solid var(--line-soft); border-radius: var(--r-lg); box-shadow: var(--sh-lg); animation: pop .16s var(--ease); }
+.nbk { display: flex; align-items: center; height: 36px; padding: 0 10px; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer; white-space: nowrap; }
 .nbk:hover { background: var(--fill); } .nbk.on { background: var(--accent-soft); color: var(--accent-ink); }
-.nbk-h2 { font-size: 17px; font-weight: 700; } .nbk-h3 { font-weight: 600; }
+.nbk-h2 { font-size: 16.5px; font-weight: 700; } .nbk-h3 { font-weight: 600; }
 .nttable { display: inline-flex; align-self: flex-start; flex-wrap: wrap; gap: 6px; padding: 6px; margin: 0 0 14px; background: var(--paper); border: 1px solid var(--line-soft); border-radius: var(--r-md); box-shadow: var(--sh-sm); position: sticky; top: 8px; z-index: 2; max-width: 100%; }
 .ntb.nb { font-weight: 700; } .ntb.ni { font-style: italic; font-family: Georgia, serif; } .ntb.nu { text-decoration: underline; text-underline-offset: 2px; }
 
@@ -306,22 +306,23 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width
   .nmeta { margin-bottom: 16px; }
   .ned .ntext.ProseMirror { font-size: 16.5px; line-height: 1.65; }
 
-  /* Schreiben: Formatleiste schwebt unten über der Tastatur, Leiste unten weg */
+  /* Schreiben: Formatleiste als eine Zeile über der Tastatur, Leiste unten weg */
+  .notes .cdetail:has(.ntools) { overflow: auto; padding-right: 0; }
+  .notes .cdetail:has(.ntools) .nbody { overflow: visible; }
   .ntools, .nttable { display: none; }
-  .ned.typing .ntools { display: flex; flex-direction: row; position: fixed; left: 10px; right: 10px; top: auto; bottom: calc(var(--kb, 0px) + max(10px, env(safe-area-inset-bottom))); transform: none; z-index: 40; height: 54px; padding: 0 6px; gap: 0; border-radius: 27px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .ned.typing .ntools { display: flex; flex-direction: row; position: fixed; left: 0; right: 0; top: auto; bottom: var(--kb, 0px); z-index: 40; width: auto; height: 50px; padding: 0 8px; gap: 0; border-left: 0; border-top: 1px solid var(--line-soft); background: var(--paper); box-shadow: 0 -2px 10px rgba(0, 0, 0, .05); flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .ned.typing .ntools::-webkit-scrollbar { display: none; }
-  .ned.typing .nttable { display: flex; position: fixed; left: 10px; right: 10px; top: auto; bottom: calc(var(--kb, 0px) + max(10px, env(safe-area-inset-bottom)) + 64px); z-index: 40; margin: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; border-radius: 22px; }
-  .ntools .nsep { width: 1px; height: 22px; margin: 0 4px; }
-  .ntools .ntb { width: 42px; height: 42px; border-radius: 21px; }
-  .ntools .nfill { display: block; flex: 1; min-width: 6px; }
-  .ntools .ndone { display: inline-flex; align-items: center; flex: none; height: 38px; padding: 0 16px; border: 0; border-radius: 19px; background: var(--accent); color: var(--on-accent, #fff); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .ned.typing .nttable { display: flex; position: fixed; left: 0; right: 0; top: auto; bottom: calc(var(--kb, 0px) + 50px); z-index: 40; margin: 0; border: 0; border-top: 1px solid var(--line-soft); border-radius: 0; box-shadow: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .ntools .nsep { width: 1px; height: 20px; margin: 0 4px; }
+  .ntools .ntb { width: 40px; height: 38px; border-radius: 10px; }
+  .ntools .nfill { display: block; flex: 1; min-width: 8px; }
+  .ntools .ndone { display: inline-flex; align-items: center; flex: none; height: 34px; padding: 0 14px; border: 0; border-radius: 17px; background: var(--accent); color: var(--on-accent, #fff); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
   /* „Fertig“ bleibt rechts stehen, die übrigen Knöpfe wischen darunter durch */
-  .ntools .ndone { position: sticky; right: 0; box-shadow: -14px 0 10px -2px var(--paper); margin-left: 4px; }
-  /* Absatzart: als Reihe über der Leiste */
-  .nbks { position: fixed; left: 10px; right: 10px; top: auto; bottom: calc(var(--kb, 0px) + max(10px, env(safe-area-inset-bottom)) + 64px); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); min-width: 0; border-radius: 22px; }
-  /* Beide Leisten schweben gleich hoch: gleicher, kurzer Schatten, der die andere Leiste nicht erreicht */
-  .ned.typing .ntools, .ned.typing .nttable, .nbks { box-shadow: 0 0 0 .5px rgba(31, 30, 28, .04), 0 2px 8px rgba(31, 30, 28, .10); }
-  .nbk { justify-content: center; padding: 0 2px; font-size: 13.5px; }
+  .ntools .ndone { position: sticky; right: 0; box-shadow: 0 0 0 7px var(--paper), -14px 0 10px -2px var(--paper); margin-left: 4px; }
+  .ntools .ndone::after { content: ""; position: absolute; top: -8px; bottom: -8px; right: -8px; width: 8px; background: var(--paper); }
+  /* Absatzart: als Zeile direkt über der Leiste */
+  .nbks { position: fixed; left: 0; right: 0; top: auto; bottom: calc(var(--kb, 0px) + 50px); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; min-width: 0; padding: 6px 8px; border: 0; border-top: 1px solid var(--line-soft); border-radius: 0; box-shadow: none; animation: none; }
+  .nbk { justify-content: center; padding: 0 2px; height: 36px; border-radius: 10px; font-size: 13.5px; }
   .nbk-h2 { font-size: 15px; }
   body.ntyping .rail { display: none; }
   body.ntyping .app { grid-template-rows: minmax(0, 1fr); }
