@@ -75,7 +75,7 @@ const canDrag = (t: Task) => !!props.compact && tab.value === 'mine' && (t.assig
       <span class="spacer"></span>
       <button type="button" class="btn tnewbtn" :class="{ ib: compact }" :title="compact ? 'Neue Aufgabe' : undefined" @click="newTask()"><Icon name="plus" /><template v-if="!compact"> Neue Aufgabe</template></button>
     </div>
-    <div v-for="g in groups" :key="g.key" class="tgroup" :class="g.key">
+    <div v-for="g in groups" :key="g.key" class="tgroup" :class="'g-' + g.key">
       <button v-if="g.key === 'done'" type="button" class="tgh tfold" :class="{ shut: hideDone }" @click="setHide"><Icon name="chev" />{{ g.name }} <small>{{ g.list.length }}</small></button>
       <div v-else class="tgh"><Icon v-if="g.key === 'routine'" name="repeat" />{{ g.name }} <small>{{ g.list.length }}</small></div>
       <div v-for="t in (g.key === 'done' && hideDone ? [] : g.list)" :key="t.id" class="tcard" :class="{ done: t.done, late: t.late, routine: t.mode === 'routine', drag: canDrag(t) }" :draggable="canDrag(t) && !t.done ? 'true' : undefined" @dragstart="drag($event, t)">

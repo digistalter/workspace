@@ -507,7 +507,7 @@ html.is-ios-app #app, html.is-ios-app .app { height: 100%; }
 .tsub.dim { color: var(--muted); } .tsub.dim .cb { opacity: .6; }
 .tsub .tplan { flex: none; color: var(--accent); } .tsub .tplan svg { width: 12px; height: 12px; }
 .tmore { align-self: flex-start; border: 0; background: none; padding: 2px 0; margin-left: 24px; font: inherit; font-size: 12px; color: var(--accent-ink); cursor: pointer; }
-.tgroup.routine .tgh .ic svg { width: 12px; height: 12px; }
+.tgroup.g-routine .tgh .ic svg { width: 12px; height: 12px; }
 .tasklist .thint { text-align: center; margin: 4px 0 0; }
 
 /* Seitenleiste: Kalender oder Aufgaben */
