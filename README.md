@@ -11,9 +11,14 @@ Du nutzt den Workspace im Browser oder installierst ihn als App auf Handy, Table
 ## So sieht es aus
 
 ### E-Mail
-Unterhaltungen, gemeinsame Postfächer, eigene Ordner
+Unterhaltungen, eigene Ordner, Regeln zum Einsortieren
 
 ![E-Mail mit geöffneter Unterhaltung](docs/screenshots/mail.png)
+
+### Gemeinsame Postfächer
+Alle sehen, was offen ist, wer gerade dran ist und was schon beantwortet wurde
+
+![Gemeinsames Postfach mit Status je Unterhaltung](docs/screenshots/postfach.png)
 
 ### Kontakte
 Mit den letzten Mails auf einen Blick
@@ -34,6 +39,11 @@ Als App installiert, mit Leiste unten
 Folgt der Einstellung des Geräts
 
 ![E-Mail im dunklen Modus](docs/screenshots/dunkel.png)
+
+### Einstellungen
+Team einladen, Farbe wählen, Postfächer einrichten
+
+![Einstellungen mit Team und Farbe](docs/screenshots/einstellungen.png)
 
 <sub>Alle Namen und Inhalte in den Bildern sind erfunden.</sub>
 
