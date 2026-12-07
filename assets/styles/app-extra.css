@@ -321,12 +321,10 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width
 .ntb.nb { font-weight: 700; } .ntb.ni { font-style: italic; font-family: Georgia, serif; } .ntb.nu { text-decoration: underline; text-underline-offset: 2px; }
 
 @media (max-width: 760px) {
-  /* Liste: Titel und Lupe statt Suchfeld, Gruppen als Karten */
-  .notes .clist { background: var(--surface); padding-bottom: 96px; }
-  .notes .clist .cseg { border-bottom: 0; background: var(--surface); }
-  .notes .ngh { padding: 14px 20px 6px; }
-  .notes .ngroup { margin: 0 12px; border: 1px solid var(--line-soft); border-radius: var(--r-lg, 16px); background: var(--paper); overflow: hidden; box-shadow: var(--sh-sm); }
-  .notes .nrow { padding: 12px 16px 13px; } .notes .nrow .nt b { font-size: 15.5px; } .notes .nrow p { font-size: 14px; }
+  /* Liste: durchgehende Zeilen wie bei Kontakten und E-Mail */
+  .notes .clist { padding-bottom: 96px; }
+  .notes .ngh { padding: 14px 16px 6px; }
+  .notes .nrow { padding: 12px 16px; }
   .notes .nrow.on { background: none; } .notes .nrow.on::before { display: none; }
 
   /* Offene Notiz: nur eine Leiste */

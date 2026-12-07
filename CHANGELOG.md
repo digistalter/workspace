@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.0.3 – 7. Dezember 2026
+
+- **Kontakte:** am Computer in drei Spalten mit Verlauf aus Mails und Terminen; am Handy über die Reiter Angaben und Verlauf
+- **Einheitliche Kopfzeilen:** „Neue Mail“, „Neuer Kontakt“ und „Neue Notiz“ stehen oben links; die Suche öffnet sich überall über die Lupe
+- **Notizen am Handy:** Liste in durchgehenden Zeilen wie bei Kontakten und E-Mail
+- **App-Symbol:** mit weißem Hintergrund
+
 ## 1.0.2 – 7. Dezember 2026
 
 - **Notizen:** Formatleiste am Computer als schmale Seitenleiste rechts, am Handy als Zeile über der Tastatur; die Absatzart wählst du über „Aa“
