@@ -237,7 +237,7 @@ async function remove() {
   </div>
 
   <AppDialog v-if="sh" title="Notiz teilen" action="Speichern" :busy="sh.busy" :disabled="sh.mode === 'some' && !sh.ids.length" @close="sh = null" @act="saveShare">
-    <div class="kinds three nshare">
+    <div class="kinds three">
       <button type="button" :class="{ on: sh.mode === 'private' }" @click="sh.mode = 'private'"><Icon name="lock" /><span>Privat</span><small>Nur du</small></button>
       <button type="button" :class="{ on: sh.mode === 'some' }" @click="sh.mode = 'some'"><Icon name="user" /><span>Ausgewählte</span><small>Einzelne Personen</small></button>
       <button type="button" :class="{ on: sh.mode === 'all' }" @click="sh.mode = 'all'"><Icon name="people" /><span>Alle</span><small>Ganzer Workspace</small></button>
