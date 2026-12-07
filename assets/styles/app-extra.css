@@ -47,6 +47,17 @@ body > .auth { min-height: 100vh; }
 .compose .toline { position: relative; }
 .row3 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; } .row3 > :first-child { grid-column: span 2; }
 
+/* Suche in Kontakten und Notizen wie bei E-Mail: nur die Lupe, ein Klick öffnet das Feld */
+.hb.srch .hlabel, .hb.srch .sclose { display: none; }
+.hb.srch:not(.searching) .csearch { display: none; }
+.hb.srch.searching .sbtn { display: none; }
+.hb.srch.searching .sclose { display: inline-flex; }
+@media (max-width: 760px) {
+  .hb.srch .hlabel { display: block; margin-left: 6px; }
+  .hb.srch .spacer { display: block !important; flex: 1; }
+  .hb.srch.searching .hlabel, .hb.srch.searching .spacer { display: none !important; }
+}
+
 /* Kontakte */
 .csearch { display: flex; align-items: center; gap: 8px; width: 260px; margin-right: 8px; }
 .cprow .w { min-width: 0; } .cprow .w small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -156,6 +167,39 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width
 .ctitle, .chero h2 { font-size: 20px; letter-spacing: -.01em; margin: 0 0 2px; } .ctitle { margin-bottom: 14px; }
 @media (max-width: 760px) { .cbody, .cidle .cbody { padding: 16px 12px 20px; } }
 
+/* Kontakt: Angaben in der Mitte, Verlauf rechts (schmaler darunter, am Handy umschaltbar) */
+.contacts .cwrap { flex: 1; min-height: 0; }
+.ctabs { display: none; }
+.cnote { margin: 0; padding: 13px 0; white-space: pre-line; font-size: 14px; line-height: 1.55; color: var(--ink-2); }
+.chist { margin: 0 24px 24px; padding: 18px 18px 12px; background: var(--paper); border: 1px solid var(--line-soft); border-radius: var(--r-lg); box-shadow: var(--sh-sm); }
+.chh { margin: 0; font-size: 17px; letter-spacing: -.01em; }
+.hseg { margin: 12px 0 4px; } .hseg .vseg { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; }
+.hsec { padding: 16px 0 6px; font-size: 11.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.hsec.soon { color: var(--accent-ink); }
+.hrow { display: flex; align-items: flex-start; gap: 12px; margin: 0 -10px; padding: 9px 10px; border-radius: var(--r-md); cursor: pointer; }
+.hrow:hover { background: var(--fill); }
+.hrow .w { flex: 1; min-width: 0; }
+.hrow b { display: block; font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .hrow b.unread { font-weight: 700; }
+.hrow small { display: block; margin-top: 1px; font-size: 12.5px; color: var(--muted); }
+.hrow time { padding-top: 2px; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.hic { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--fill); color: var(--ink-2); }
+.hic.out { background: var(--ok-soft); color: var(--ok); } .hic.ev { background: var(--accent-soft); color: var(--accent-ink); }
+.hrow.hsoon { margin: 2px 0; padding: 10px 12px; background: var(--accent-soft); } .hrow.hsoon:hover { background: var(--accent-soft); box-shadow: inset 0 0 0 1px rgba(233, 84, 32, .25); }
+.hsoon small { color: var(--accent-ink); } .hsoon .hic.ev { background: var(--paper); }
+.hempty { display: flex; align-items: center; gap: 10px; padding: 16px 0 8px; font-size: 13.5px; color: var(--muted); }
+@media (min-width: 1280px) {
+  .contacts .cdetail:has(.cwrap) { overflow: hidden; }
+  .contacts .cwrap { display: grid; grid-template-columns: minmax(0, 1fr) 380px; }
+  .contacts .cinfo { overflow: auto; }
+  .contacts .chist { overflow: auto; margin: 0; padding: 20px 24px 24px; border: 0; border-left: 1px solid var(--line-soft); border-radius: 0; box-shadow: none; }
+}
+@media (max-width: 760px) {
+  .ctabs { display: block; margin: 0 0 14px; } .ctabs .vseg { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .ct-info .chist, .ct-hist .cpinfo { display: none; }
+  .ct-hist .cinfo { padding-bottom: 0; } .ctabs { margin-bottom: 12px; }
+  .chist { margin: 0 12px 20px; padding-top: 6px; } .chh { display: none; }
+}
+
 /* Erste Spalte in allen Bereichen gleich breit */
 :root { --col1: 264px; }
 .mail { grid-template-columns: var(--col1) 344px minmax(0, 1fr); }
@@ -234,7 +278,6 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width
 .notes .cidle { align-items: center; justify-content: center; }
 
 /* Kopf: Suche am Desktop als Feld, am Handy hinter der Lupe */
-.nhb .nlabel, .nhb .nsbtn, .nhb .nsclose { display: none; }
 
 /* Leiste über der Notiz: Speicherstand, Teilen, Mehr */
 .nbar { display: flex; align-items: center; gap: 8px; width: 100%; padding: 12px 24px 0 32px; flex: none; }
@@ -279,13 +322,6 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width
 
 @media (max-width: 760px) {
   /* Liste: Titel und Lupe statt Suchfeld, Gruppen als Karten */
-  .nhb .nlabel { display: block; font-size: 20px; font-weight: 700; margin-left: 4px; }
-  .nhb .nsbtn { display: inline-flex; }
-  .nhb:not(.nsearching) .csearch { display: none; }
-  .nhb.nsearching .nlabel, .nhb.nsearching .nsbtn { display: none; }
-  .nhb.nsearching .nsclose { display: inline-flex; }
-  .nhb .spacer { display: block !important; flex: 1; }
-  .nhb.nsearching .spacer { display: none !important; }
   .notes .clist { background: var(--surface); padding-bottom: 96px; }
   .notes .clist .cseg { border-bottom: 0; background: var(--surface); }
   .notes .ngh { padding: 14px 20px 6px; }

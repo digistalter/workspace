@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { faceFor, loadPeople } from '../people'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import Icon from '../components/Icon.vue'
 import IconButton from '../components/IconButton.vue'
@@ -16,13 +16,17 @@ const router = useRouter()
 const list = ref<Contact[]>([])
 const filter = ref<'all' | 'shared' | 'mine'>((pref.get('ws.contacts.filter') as any) || 'all')
 const q = ref('')
+const searchOpen = ref(false)
+const searchEl = ref<HTMLInputElement | null>(null)
+function openSearch() { searchOpen.value = true; nextTick(() => searchEl.value?.focus()) }
+function closeSearch() { searchOpen.value = false; q.value = '' }
 const load = async () => { list.value = await api<Contact[]>('GET', '/api/contacts'); if (tourOn() && !list.value.length) list.value = sampleContacts(); if (selId.value && !list.value.some((c) => c.id === selId.value)) selId.value = null }
 
 // Auswahl rechts: Angaben, letzte Mails, nächste Termine
 const selId = ref<number | null>(null)
 const sel = computed(() => list.value.find((c) => c.id === selId.value) ?? null)
 interface DMail { account: number; accountName: string; folder: string; special: string; thread: string; uids: number[]; uid: number; subject: string; from: string; fromAddr: string; to: { name: string; addr: string }[]; date: string; seen: boolean; att: boolean; count: number; unreadCount: number; messageId: string; references: string[] }
-interface DEvent { id: number; occ: string; title: string; start: string; allDay: boolean }
+interface DEvent { id: number; occ: string; title: string; start: string; allDay: boolean; past?: boolean }
 const details = ref<null | { mails: DMail[]; events: DEvent[] }>(null)
 const loadingDetails = ref(false)
 let dseq = 0
@@ -54,6 +58,30 @@ const upcoming = computed(() => list.value.map((c) => ({ c, b: nextBday(c.birthd
 const dayText = (b: { date: Date; days: number }) => (b.days === 0 ? 'Heute' : b.days === 1 ? 'Morgen' : b.days < 7 ? WDL[b.date.getDay()] : `${b.date.getDate()}. ${MONTHS[b.date.getMonth()]}`)
 const evText = (e: DEvent) => { const d = new Date(e.start); return `${WDL[d.getDay()]}, ${d.getDate()}. ${MONTHS[d.getMonth()]}${e.allDay ? '' : ', ' + e.start.slice(11) + ' Uhr'}` }
 const telHref = (p: string) => 'tel:' + p.replace(/[^+\d]/g, '')
+
+// Verlauf: kommende Termine oben, darunter Mails und vergangene Termine nach Monaten
+const hf = ref<'all' | 'mails' | 'events'>('all')
+const tab = ref<'info' | 'hist'>('info')
+const soon = computed(() => (hf.value === 'mails' ? [] : (details.value?.events ?? []).filter((e) => !e.past)))
+interface HItem { key: string; kind: 'in' | 'out' | 'ev'; date: string; mail?: DMail; ev?: DEvent }
+const timeline = computed(() => {
+  const d = details.value; if (!d) return []
+  const items: HItem[] = [
+    ...(hf.value === 'events' ? [] : d.mails.map((m): HItem => ({ key: 'm' + m.account + m.thread, kind: m.special === 'se' ? 'out' : 'in', date: m.date, mail: m }))),
+    ...(hf.value === 'mails' ? [] : d.events.filter((e) => e.past).map((e): HItem => ({ key: 'e' + e.id + e.occ, kind: 'ev', date: e.start, ev: e }))),
+  ].sort((a, b) => +new Date(b.date) - +new Date(a.date))
+  const year = new Date().getFullYear()
+  const groups: { label: string; items: HItem[] }[] = []
+  for (const it of items) {
+    const t = new Date(it.date), label = MONTHS[t.getMonth()] + (t.getFullYear() !== year ? ' ' + t.getFullYear() : '')
+    if (groups.at(-1)?.label !== label) groups.push({ label, items: [] })
+    groups.at(-1)!.items.push(it)
+  }
+  return groups
+})
+const who = computed(() => sel.value?.firstName || sel.value?.name || '')
+const mailMeta = (m: DMail) => `${m.special === 'se' ? 'An' : 'Von'} ${who.value} · ${m.accountName}`
+const histEmpty = computed(() => (hf.value === 'mails' ? 'Noch keine Mails' : hf.value === 'events' ? 'Keine Termine' : 'Noch keine Mails oder Termine'))
 onMounted(() => { loadPeople(); load() })
 watch(() => state.tour == null, (ended) => { if (ended && list.value.some((c) => c.id < 0)) load() })
 const shown = computed(() => {
@@ -119,10 +147,13 @@ const byLine = computed(() => { const c = ed.value?.c; if (!c?.shared) return ''
 </script>
 
 <template>
-  <div class="hb">
+  <div class="hb srch" :class="{ searching: searchOpen }">
     <button type="button" class="btn sug cnew" title="Neuer Kontakt" @click="open()"><Icon name="plus" /><span class="lbl"> Neuer Kontakt</span></button>
+    <span class="t hlabel">Kontakte</span>
     <span class="spacer"></span>
-    <div class="search csearch"><Icon name="search" /><input v-model="q" name="ws-kontaktsuche" aria-label="Kontakte suchen" type="search" data-bwignore data-1p-ignore data-lpignore="true" data-form-type="other" placeholder="Kontakte suchen" autocomplete="off" spellcheck="false" /></div>
+    <div class="search csearch"><Icon name="search" /><input ref="searchEl" v-model="q" name="ws-kontaktsuche" aria-label="Kontakte suchen" type="search" data-bwignore data-1p-ignore data-lpignore="true" data-form-type="other" placeholder="Kontakte suchen" autocomplete="off" spellcheck="false" @keydown.esc="closeSearch" /></div>
+    <IconButton class="sbtn" icon="search" title="Suchen" @click="openSearch" />
+    <IconButton class="sclose" icon="x" title="Suche schließen" @click="closeSearch" />
     <slot name="user" />
   </div>
   <div class="content contacts" :class="{ reading: !!sel }">
@@ -137,43 +168,52 @@ const byLine = computed(() => { const c = ed.value?.c; if (!c?.shared) return ''
       <div v-if="!shown.length" class="empty" style="height:200px"><Icon :name="empty[0]" /><b>{{ empty[1] }}</b></div>
     </div>
 
-    <div v-if="sel" class="cdetail">
+    <div v-if="sel" class="cdetail" :class="'ct-' + tab">
       <div class="rtool"><IconButton class="cback" icon="back" title="Zurück" @click="selId = null" /><span style="flex:1"></span><IconButton icon="pen" title="Bearbeiten" @click="open(sel)" /></div>
-      <div class="cbody">
-        <div class="chero">
-          <span class="avatar xl" :style="faceFor(sel.address, colorFor(sel.name))">{{ sel.name[0]?.toUpperCase() }}</span>
-          <div class="w"><h2>{{ sel.name }}</h2><small>{{ sel.company && sel.company !== sel.name ? sel.company + ' · ' : '' }}{{ sel.shared ? 'Gemeinsamer Kontakt' : 'Privater Kontakt' }}</small></div>
-        </div>
-        <div class="cacts">
-          <button type="button" class="btn sug" @click="write(sel)"><Icon name="send" /> Mail schreiben</button>
-          <a v-if="sel.phone" class="btn" :href="telHref(sel.phone)"><Icon name="phone" /> Anrufen</a>
-          <button type="button" class="btn cedit" @click="open(sel)"><Icon name="pen" /> Bearbeiten</button>
-        </div>
-        <div class="group">
-          <div class="prow"><Icon name="mail" /><div class="w">E-Mail<small>{{ sel.address }}</small></div></div>
-          <div v-if="sel.phone" class="prow"><Icon name="phone" /><div class="w">Telefon<small>{{ sel.phone }}</small></div></div>
-          <div v-if="sel.birthday" class="prow"><Icon name="cake" /><div class="w">Geburtstag<small>{{ bdayText(sel.birthday) }}</small></div></div>
-          <div v-if="sel.note" class="prow"><Icon name="note" /><div class="w">Notiz<small style="white-space:pre-line">{{ sel.note }}</small></div></div>
-        </div>
-        <div class="gt">Letzte Mails</div>
-        <div class="group">
-          <div v-if="loadingDetails" class="prow"><span class="spin"></span><div class="w"><small style="margin:0">Postfächer werden durchsucht …</small></div></div>
-          <template v-else-if="details?.mails.length">
-            <div v-for="m in details.mails" :key="m.account + m.thread" class="prow cmrow" @click="openMail(m)">
-              <Icon :name="m.special === 'se' ? 'send' : 'inbox'" />
-              <div class="w"><span :class="{ unread: m.unreadCount }">{{ m.subject || '(Ohne Betreff)' }}</span><small>{{ m.special === 'se' ? 'Gesendet' : m.from }} · {{ m.accountName }}</small></div>
-              <span class="small muted">{{ shortDate(m.date) }}</span>
-            </div>
-          </template>
-          <div v-else class="prow"><div class="w"><small style="margin:0">Noch keine Mails</small></div></div>
-        </div>
-        <template v-if="details?.events.length">
-          <div class="gt">Nächste Termine</div>
-          <div class="group">
-            <div v-for="e in details.events" :key="e.id + e.occ" class="prow cmrow" @click="openEvent(e)"><Icon name="cal" /><div class="w">{{ e.title }}<small>{{ evText(e) }}</small></div></div>
+      <div class="cwrap">
+        <div class="cbody cinfo">
+          <div class="chero">
+            <span class="avatar xl" :style="faceFor(sel.address, colorFor(sel.name))">{{ sel.name[0]?.toUpperCase() }}</span>
+            <div class="w"><h2>{{ sel.name }}</h2><small>{{ sel.company && sel.company !== sel.name ? sel.company + ' · ' : '' }}{{ sel.shared ? 'Gemeinsamer Kontakt' : 'Privater Kontakt' }}</small></div>
           </div>
-        </template>
-        <p v-if="sel.shared && (sel.byName || sel.source)" class="small muted" style="margin:14px 2px 0">{{ sel.byName ? `Zuletzt geändert von ${sel.by === state.me.id ? 'dir' : sel.byName} · ${when(sel.at)}` : `Aus dem gemeinsamen Postfach „${sel.source}“` }}</p>
+          <div class="cacts">
+            <button type="button" class="btn sug" @click="write(sel)"><Icon name="send" /> Mail schreiben</button>
+            <a v-if="sel.phone" class="btn" :href="telHref(sel.phone)"><Icon name="phone" /> Anrufen</a>
+            <button type="button" class="btn cedit" @click="open(sel)"><Icon name="pen" /> Bearbeiten</button>
+          </div>
+          <div class="ctabs"><span class="vseg"><button type="button" :class="{ on: tab === 'info' }" @click="tab = 'info'">Angaben</button><button type="button" :class="{ on: tab === 'hist' }" @click="tab = 'hist'">Verlauf</button></span></div>
+          <div class="cpinfo">
+            <div class="group">
+              <div class="prow"><Icon name="mail" /><div class="w">E-Mail<small>{{ sel.address }}</small></div></div>
+              <div v-if="sel.phone" class="prow"><Icon name="phone" /><div class="w">Telefon<small>{{ sel.phone }}</small></div></div>
+              <div v-if="sel.company && sel.company !== sel.name" class="prow"><Icon name="building" /><div class="w">Firma<small>{{ sel.company }}</small></div></div>
+              <div v-if="sel.birthday" class="prow"><Icon name="cake" /><div class="w">Geburtstag<small>{{ bdayText(sel.birthday) }}</small></div></div>
+            </div>
+            <template v-if="sel.note"><div class="gt">Notiz</div><div class="group"><p class="cnote">{{ sel.note }}</p></div></template>
+            <p v-if="sel.shared && (sel.byName || sel.source)" class="small muted" style="margin:14px 2px 0">{{ sel.byName ? `Zuletzt geändert von ${sel.by === state.me.id ? 'dir' : sel.byName} · ${when(sel.at)}` : `Aus dem gemeinsamen Postfach „${sel.source}“` }}</p>
+          </div>
+        </div>
+        <aside class="chist">
+          <h3 class="chh">Verlauf</h3>
+          <div class="hseg"><span class="vseg"><button v-for="[k, l] in [['all', 'Alles'], ['mails', 'Mails'], ['events', 'Termine']]" :key="k" type="button" :class="{ on: hf === k }" @click="hf = k as any">{{ l }}</button></span></div>
+          <div v-if="loadingDetails" class="hempty"><span class="spin"></span>Postfächer werden durchsucht …</div>
+          <template v-else>
+            <template v-if="soon.length">
+              <div class="hsec soon">Demnächst</div>
+              <div v-for="e in soon" :key="e.id + e.occ" class="hrow hsoon" @click="openEvent(e)"><span class="hic ev"><Icon name="cal" /></span><div class="w"><b>{{ e.title }}</b><small>{{ evText(e) }}</small></div></div>
+            </template>
+            <template v-for="g in timeline" :key="g.label">
+              <div class="hsec">{{ g.label }}</div>
+              <div v-for="it in g.items" :key="it.key" class="hrow" @click="it.mail ? openMail(it.mail) : openEvent(it.ev!)">
+                <span class="hic" :class="it.kind"><Icon :name="it.kind === 'ev' ? 'cal' : it.kind === 'out' ? 'send' : 'inbox'" /></span>
+                <div v-if="it.mail" class="w"><b :class="{ unread: it.mail.unreadCount }">{{ it.mail.subject || '(Ohne Betreff)' }}</b><small>{{ mailMeta(it.mail) }}</small></div>
+                <div v-else class="w"><b>{{ it.ev!.title }}</b><small>{{ evText(it.ev!) }}</small></div>
+                <time>{{ shortDate(it.date) }}</time>
+              </div>
+            </template>
+            <div v-if="!soon.length && !timeline.length" class="hempty">{{ histEmpty }}</div>
+          </template>
+        </aside>
       </div>
     </div>
     <div v-else class="cdetail cidle">

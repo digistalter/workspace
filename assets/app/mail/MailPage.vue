@@ -223,7 +223,7 @@ async function onSent() { await Promise.all([loadList(true), loadFolders()]); if
 
 <template>
   <div class="hb">
-    <IconButton v-if="medium" icon="burger" title="Ordner und Konten" @click="drawer = true" /><button v-if="medium && !narrow && mail.accounts.length" type="button" class="btn sug hcompose" @click="compose('new')"><Icon name="pen" /> Neue Mail</button><span v-if="narrow" class="t">{{ acc ? folderName(folderOf(mail.folder)) : '' }}</span>
+    <IconButton v-if="medium" icon="burger" title="Ordner und Konten" @click="drawer = true" /><button v-if="!narrow && mail.accounts.length" type="button" class="btn sug hcompose" data-tour="compose" @click="compose('new')"><Icon name="pen" /> Neue Mail</button><span v-if="narrow" class="t">{{ acc ? folderName(folderOf(mail.folder)) : '' }}</span>
     <span class="spacer"></span>
     <IconButton icon="search" title="Suchen (Strg+K)" @click="spot.open = true" />
     <slot name="user" />
@@ -239,7 +239,6 @@ async function onSent() { await Promise.all([loadList(true), loadFolders()]); if
     <div v-if="drawer" class="drawerscrim" @click="drawer = false"></div>
     <div class="side mailside" :class="{ open: drawer }" data-tour="folders">
       <div class="folders">
-        <button type="button" class="btn sug wide" style="margin-bottom:12px" data-tour="compose" @click="compose('new')"><Icon name="pen" /> Neue Mail</button>
         <div v-for="f in sysFolders" :key="f.path" class="frow" :class="{ on: mail.folder === f.path, drop: dropOn === f.path }" @click="pickFolder(f.path)"
           @dragover.prevent="drag && f.special !== 'dr' && f.special !== 'se' && (dropOn = f.path)" @dragleave="dropOn = null" @drop.prevent="drop(f.path)">
           <Icon :name="SPECIAL[f.special][1]" /><span class="n">{{ SPECIAL[f.special][0] }}</span>

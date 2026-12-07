@@ -176,8 +176,8 @@ final class ContactController extends ApiBase
     }
 
     /**
-     * Zum Kontakt: letzte Unterhaltungen aus den eigenen Postfächern (bei gemeinsamen Kontakten auch aus gemeinsamen)
-     * und kommende Termine, zu denen er als Gast eingeladen ist.
+     * Verlauf zum Kontakt: letzte Unterhaltungen aus den eigenen Postfächern (bei gemeinsamen Kontakten auch aus gemeinsamen),
+     * kommende Termine und Termine des letzten Jahres, zu denen er als Gast eingeladen ist.
      */
     #[Route('/{id}/details', methods: ['GET'], requirements: ['id' => '\d+'])]
     public function details(int $id): JsonResponse
@@ -229,8 +229,20 @@ final class ContactController extends ApiBase
             }
         }
         usort($events, static fn ($x, $y) => strcmp($x['start'], $y['start']));
+        $events = \array_slice($events, 0, 5);
+        // Vergangene Termine (einzelne, keine Serien) aus dem letzten Jahr
+        $past = [];
+        $rows = $this->em->createQuery('SELECT e FROM '.\App\Entity\Event::class.' e JOIN '.\App\Entity\EventGuest::class.' g WITH g.event = e WHERE g.email = :addr AND e.cancelledAt IS NULL AND e.recurrence = :none AND e.endsAt < :now AND e.startsAt >= :from ORDER BY e.startsAt DESC')
+            ->setParameters(['addr' => $addr, 'now' => new \DateTimeImmutable(), 'from' => new \DateTimeImmutable('-1 year'), 'none' => ''])->setMaxResults(30)->getResult();
+        foreach ($rows as $e) {
+            /** @var \App\Entity\Event $e */
+            $mine = $e->getOwner() === $me || null !== $this->em->getRepository(\App\Entity\EventAttendee::class)->findOneBy(['event' => $e, 'member' => $me]);
+            if ($mine && \count($past) < 10) {
+                $past[] = ['id' => $e->getId(), 'occ' => $e->getStartsAt()->format('Y-m-d'), 'title' => $e->getTitle(), 'start' => $e->getStartsAt()->format('Y-m-d\\TH:i'), 'allDay' => $e->isAllDay(), 'past' => true];
+            }
+        }
 
-        return new JsonResponse(['mails' => \array_slice($mails, 0, 5), 'events' => \array_slice($events, 0, 5)]);
+        return new JsonResponse(['mails' => \array_slice($mails, 0, 20), 'events' => [...$events, ...$past]]);
     }
 
     #[Route('/suggest', methods: ['GET'])]

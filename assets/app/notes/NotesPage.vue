@@ -183,13 +183,13 @@ async function remove() {
 </script>
 
 <template>
-  <div class="hb nhb" :class="{ nsearching: searchOpen }">
+  <div class="hb nhb srch" :class="{ searching: searchOpen }">
     <button type="button" class="btn sug cnew" title="Neue Notiz" @click="create"><Icon name="plus" /><span class="lbl"> Neue Notiz</span></button>
-    <span class="t nlabel">Notizen</span>
+    <span class="t hlabel">Notizen</span>
     <span class="spacer"></span>
     <div class="search csearch"><Icon name="search" /><input ref="searchEl" v-model="q" name="ws-notizsuche" aria-label="Notizen suchen" type="search" data-bwignore data-1p-ignore data-lpignore="true" data-form-type="other" placeholder="Notizen durchsuchen" autocomplete="off" @keydown.esc="closeSearch"></div>
-    <IconButton class="nsbtn" icon="search" title="Suchen" @click="openSearch" />
-    <IconButton class="nsclose" icon="x" title="Suche schließen" @click="closeSearch" />
+    <IconButton class="sbtn" icon="search" title="Suchen" @click="openSearch" />
+    <IconButton class="sclose" icon="x" title="Suche schließen" @click="closeSearch" />
     <slot name="user" />
   </div>
   <div class="content contacts notes" :class="{ reading: !!cur }">
