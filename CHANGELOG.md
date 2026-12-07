@@ -1,0 +1,12 @@
+# Änderungen
+
+## 1.0.0 – 7. Dezember 2026
+
+Erste öffentliche Version.
+
+- **E-Mail:** eigene und gemeinsame Postfächer, Unterhaltungen mit eingeklapptem Verlauf, Regeln zum Einsortieren, Entwürfe, Anhänge, Signaturen
+- **Kalender:** Woche, Monat und Tagesliste am Handy; gemeinsame Termine, Serien, Gäste per E-Mail, Terminlinks zum Selbstbuchen, Urlaub, Homeoffice, Feiertage, Geburtstage, Aufgaben und Arbeitsblöcke, Kalender-Abos
+- **Kontakte:** privat oder gemeinsam, aus Mails gesammelt, zusammenführen
+- **Notizen:** mit Formatierung, Bildern und Tabellen, privat oder geteilt
+- **Sicherheit:** zweiter Faktor per App oder Passkey, verschlüsselte Passwörter und Sicherungen, nächtliche Sicherung
+- **Betrieb:** Einrichtungsassistent für Webspace, Updates ohne Handarbeit, als App installierbar

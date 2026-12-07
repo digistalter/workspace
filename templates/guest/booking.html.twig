@@ -1,0 +1,54 @@
+{% extends 'auth/base.html.twig' %}
+{% block title %}{{ gone ? 'Link nicht mehr gültig' : title }}{% endblock %}
+{% block card %}
+{% if gone %}
+  <h2>Link nicht mehr gültig</h2>
+  <p class="alead">Dieser Link wurde schon genutzt oder ist abgelaufen.</p>
+{% else %}
+  {% set link = path('booking', {token: token}) %}
+  {% if done %}
+    <div class="bkok"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+    <h2 class="bkc">Termin gebucht</h2>
+    <p class="alead bkc">{{ when }}</p>
+    <div class="bksum">
+      <div class="bkwho">{{ block('avatar') }}<div><b>{{ title }}</b><span>mit {{ host }}</span></div></div>
+      {{ how|raw }}
+    </div>
+    {% if mailed %}<p class="small muted bkc">Die Bestätigung mit Kalendereintrag geht an {{ email }}.</p>{% endif %}
+  {% else %}
+    <div class="bkwho">{{ block('avatar') }}<div><b>{{ host }}</b></div></div>
+    <h2 class="bkt">{{ title }}</h2>
+    <div class="bkmeta"><span>{{ kindLabel }}</span><span>{{ duration }} Minuten</span>{% if place %}<span>{{ place }}</span>{% endif %}</div>
+    {% if error %}<div class="err">{{ error }}</div>{% endif %}
+
+    {% if not days|filter(d => d.free) %}
+      <p class="alead">Gerade ist keine Zeit frei.</p>
+    {% elseif time == '' %}
+      <div class="bklbl">Tag</div>
+      <div class="bkdays">
+        {% for d in days %}
+          {% if d.free %}<a href="{{ link }}?tag={{ d.key }}" class="{{ d.key == day ? 'on' }}">{{ d.wd }}<b>{{ d.n }}</b></a>
+          {% else %}<span>{{ d.wd }}<b>{{ d.n }}</b></span>{% endif %}
+        {% endfor %}
+      </div>
+      <div class="bklbl">{{ dayLabel }}</div>
+      <div class="bkslots">
+        {% for t in times %}<a href="{{ link }}?tag={{ day }}&amp;zeit={{ t }}">{{ t }}</a>{% endfor %}
+      </div>
+    {% else %}
+      <a class="bksel" href="{{ link }}?tag={{ day }}"><span><b>{{ dayLabel }}</b>{{ time }}–{{ end }} Uhr</span><span>Ändern</span></a>
+      <form method="post" action="{{ link }}?tag={{ day }}&amp;zeit={{ time }}">
+        <input type="hidden" name="_token" value="{{ csrf_token('booking' ~ token) }}">
+        <input class="bkhp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <label class="field"><span>Name</span><input class="inp" name="name" value="{{ form.name }}" autocomplete="name" required></label>
+        <label class="field"><span>E-Mail</span><input class="inp" type="email" name="email" value="{{ form.email }}" autocomplete="email" required></label>
+        <label class="field"><span>{{ kind == 'phone' ? 'Telefon für den Rückruf' : 'Telefon' }}</span><input class="inp" type="tel" name="phone" value="{{ form.phone }}" autocomplete="tel"{% if kind == 'phone' %} required{% else %} placeholder="optional"{% endif %}></label>
+        <label class="field"><span>Nachricht</span><textarea class="inp" name="message" rows="3" placeholder="optional">{{ form.message }}</textarea></label>
+        <button class="btn sug wide" type="submit">Termin buchen</button>
+      </form>
+    {% endif %}
+  {% endif %}
+{% endif %}
+{% endblock %}
+
+{% block avatar %}{% if photo %}<img class="bkav" src="{{ path('booking_avatar', {token: token}) }}?v={{ photo }}" alt="">{% else %}<span class="bkav" style="background:{{ color }}">{{ initial }}</span>{% endif %}{% endblock %}

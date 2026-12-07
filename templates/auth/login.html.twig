@@ -1,0 +1,14 @@
+{% extends 'auth/base.html.twig' %}
+{% block card %}
+  <h2>Anmelden</h2>
+  <form method="post" action="{{ path('app_login') }}">
+    {% if locked and not error %}<div class="err">Zu viele falsche Codes. Bitte melde dich in 15 Minuten erneut an.</div>{% endif %}
+    {% if error %}<div class="err">{{ throttled ? 'Zu viele Fehlversuche. Bitte versuche es in 15 Minuten erneut.' : 'Benutzername oder Passwort stimmt nicht.' }}</div>{% endif %}
+    <label class="field"><span>Benutzername</span><input class="inp" name="login" value="{{ last_username }}" autocomplete="username" autofocus required></label>
+    <label class="field"><span>Passwort</span><input class="inp" type="password" name="password" autocomplete="current-password" required></label>
+    <label class="chk" style="margin:0 0 16px"><button type="button" class="sw" data-field="remember"></button> Angemeldet bleiben</label>
+    <input type="hidden" id="remember" name="remember" value="">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
+    <button class="btn sug wide" type="submit">Weiter</button>
+  </form>
+{% endblock %}

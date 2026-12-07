@@ -1,0 +1,21 @@
+{% extends 'auth/base.html.twig' %}
+{% block title %}Einladung{% endblock %}
+{% block card %}
+<form method="post">
+{% if step == 1 %}
+  <h2>{{ reset ? 'Zugang neu einrichten' : 'Willkommen, ' ~ inv.name|split(' ')|first }}</h2>
+  <p class="alead">{{ reset ? 'Lege ein neues Passwort fest und richte Zwei-Faktor neu ein.' : 'Lege deinen Zugang an.' }}</p>
+  {% if error %}<div class="err">{{ error }}</div>{% endif %}
+  <label class="field"><span>Benutzername</span><input class="inp" name="login" value="{{ suggest }}" maxlength="40" required autocomplete="username"{{ reset ? ' readonly' }}></label>
+  <label class="field"><span>Passwort</span><input class="inp" type="password" name="password" minlength="12" required autocomplete="new-password" autofocus><small class="help">Mindestens 12 Zeichen.</small></label>
+  <label class="field"><span>Passwort wiederholen</span><input class="inp" type="password" name="password2" minlength="12" required autocomplete="new-password"></label>
+  <button class="btn sug wide" type="submit">Weiter</button>
+{% elseif step == 2 %}
+  {% include 'auth/_totp.html.twig' %}
+  <div class="err" data-passkey-error hidden style="margin-top:12px">Der Passkey wurde nicht angelegt. Bitte versuche es noch einmal.</div>
+  <button class="btn wide" type="button" style="margin-top:10px" data-passkey-create="{{ path('invitation_passkey', {token: app.request.attributes.get('token')}) }}">Stattdessen Passkey verwenden</button>
+{% else %}
+  {% include 'auth/_codes.html.twig' %}
+{% endif %}
+</form>
+{% endblock %}

@@ -1,0 +1,72 @@
+{% extends 'auth/base.html.twig' %}
+{% block title %}Installation{% endblock %}
+{% block card %}
+<form method="post" action="/install">
+{% if step == 1 %}
+  <h2>Installation bestätigen</h2>
+  <p class="alead">Beim ersten Aufruf ist die Datei „installationscode.txt“ im Ordner des Workspace entstanden, neben dem Ordner „public“. Öffne sie per FTP und gib den Code hier ein.</p>
+  {% if error %}<div class="err">{{ error }}</div>{% endif %}
+  <label class="field"><span>Installationscode</span><input class="inp code" name="code" placeholder="XXXX-XXXX" autocomplete="off" autofocus required></label>
+  <button class="btn sug wide" type="submit">Bestätigen</button>
+
+{% elseif step == 2 %}
+  <h2>Webspace prüfen</h2>
+  <ul class="alist">
+    {% for c in checks %}
+      {% if c.ok %}<li><span class="okc">✓</span>{{ c.label }}</li>
+      {% else %}<li class="bad"><span class="okc">✕</span><span>{{ c.bad }}<small>{{ c.hint }}</small></span></li>{% endif %}
+    {% endfor %}
+  </ul>
+  <div style="height:18px"></div>
+  {% if allOk %}<button class="btn sug wide" type="submit">Weiter</button>
+  {% else %}<a class="btn wide" href="/install">Erneut prüfen</a>{% endif %}
+
+{% elseif step == 3 %}
+  <h2>Datenbank</h2>
+  <p class="alead">Die Zugangsdaten stehen im Kundenmenü deines Anbieters.</p>
+  {% if error %}<div class="err">{{ error }}</div>{% endif %}
+  <div class="row2 r21">
+    <label class="field"><span>Server</span><input class="inp" name="host" value="{{ db.host }}" required></label>
+    <label class="field"><span>Port</span><input class="inp" name="port" value="{{ db.port }}" inputmode="numeric"></label>
+  </div>
+  <label class="field"><span>Datenbank</span><input class="inp" name="name" value="{{ db.name }}" required></label>
+  <div class="row2">
+    <label class="field"><span>Benutzer</span><input class="inp" name="user" value="{{ db.user }}" required autocomplete="off"></label>
+    <label class="field"><span>Passwort</span><input class="inp" type="password" name="pass" autocomplete="off"></label>
+  </div>
+  <div class="aactions"><button class="btn wide" name="back" value="1" formnovalidate>Zurück</button><button class="btn sug wide" type="submit">Verbinden</button></div>
+
+{% elseif step == 4 %}
+  <h2>Feiertage</h2>
+  {% if error %}<div class="err">{{ error }}</div>{% endif %}
+  <label class="field"><span>Bundesland</span><select class="inp" name="state" autofocus><option value="">Nur bundesweite Feiertage</option>{% for s in states %}<option{{ s == 'Nordrhein-Westfalen' ? ' selected' }}>{{ s }}</option>{% endfor %}</select></label>
+  <div class="aactions"><button class="btn wide" name="back" value="1" formnovalidate>Zurück</button><button class="btn sug wide" type="submit">Weiter</button></div>
+
+{% elseif step == 5 %}
+  <h2>Dein Zugang</h2>
+  <p class="alead">Du bist der erste Admin des Workspace.</p>
+  {% if error %}<div class="err">{{ error }}</div>{% endif %}
+  <label class="field"><span>Dein Name</span><input class="inp" name="name" maxlength="80" required autofocus></label>
+  <label class="field"><span>Benutzername</span><input class="inp" name="login" maxlength="40" required autocomplete="username"></label>
+  <label class="field"><span>Passwort</span><input class="inp" type="password" name="password" minlength="12" required autocomplete="new-password"><small class="help">Mindestens 12 Zeichen.</small></label>
+  <label class="field"><span>Passwort wiederholen</span><input class="inp" type="password" name="password2" minlength="12" required autocomplete="new-password"></label>
+  <div class="aactions"><button class="btn wide" name="back" value="1" formnovalidate>Zurück</button><button class="btn sug wide" type="submit">Weiter</button></div>
+
+{% elseif step == 6 %}
+  {% include 'auth/_totp.html.twig' %}
+
+{% elseif step == 7 %}
+  {% include 'auth/_codes.html.twig' %}
+
+{% else %}
+  <h2>Automatische Aufgaben</h2>
+  <p class="alead">Lege im Kundenmenü deines Anbieters einen Cronjob an, der diese Adresse jede Minute aufruft.</p>
+  <div class="cmd"><code>{{ cronUrl }}</code><button type="button" class="ib" title="Kopieren" data-copy="{{ cronUrl }}">⧉</button></div>
+  <div style="height:14px"></div>
+  {% if cronOk %}<div class="waiting ok"><span class="okc">✓</span><div><b>Der Cronjob läuft</b></div></div>
+  {% else %}<div class="waiting" data-poll="/install/cron-status"><span class="spin"></span><div><b>Warte auf den ersten Aufruf …</b></div></div>{% endif %}
+  <div style="height:18px"></div>
+  <button class="btn sug wide" type="submit"{{ cronOk ? '' : ' disabled' }}>Fertig</button>
+{% endif %}
+</form>
+{% endblock %}

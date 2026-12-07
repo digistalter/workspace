@@ -1,0 +1,7 @@
+{% extends 'auth/base.html.twig' %}
+{% block title %}Fehler{% endblock %}
+{% block card %}
+  <h2>{{ status_code == 404 ? 'Seite nicht gefunden' : 'Das hat nicht geklappt' }}</h2>
+  <p class="alead">{{ status_code == 404 ? 'Diese Adresse gibt es im Workspace nicht.' : 'Beim Laden ist ein Fehler aufgetreten. Bitte lade die Seite in einer Minute neu. Bleibt der Fehler, sag deinem Admin Bescheid.' }}</p>
+  <a class="btn sug wide" href="/">Zur Startseite</a>
+{% endblock %}

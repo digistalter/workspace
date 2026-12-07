@@ -1,0 +1,30 @@
+{% extends 'auth/base.html.twig' %}
+{% block title %}{{ gone ? 'Termin nicht mehr verfügbar' : title }}{% endblock %}
+{% block card %}
+{% if gone %}
+  <h2>Termin nicht mehr verfügbar</h2>
+  <p class="alead">{{ booking ? 'Der Termin ist abgesagt.' : 'Der Termin wurde abgesagt oder geändert. Eine neue Einladung kommt per E-Mail.' }}</p>
+{% else %}
+  {% set labels = {yes: 'Zugesagt', maybe: 'Vielleicht', no: 'Abgesagt'} %}
+  <h2>{{ title }}</h2>
+  <p class="alead">{{ when }}{% if location %}<br>{{ location }}{% endif %}<br><span class="small muted">{{ booking ? 'Termin mit ' : 'Einladung von ' }}{{ host }}</span></p>
+  {% if booking %}
+  {% if saved and status == 'no' %}<div class="gnote">Der Termin ist abgesagt.</div>{% else %}
+  <form method="post">
+    <input type="hidden" name="_token" value="{{ csrf_token('guest' ~ token) }}">
+    <button class="btn dest wide" type="submit" name="status" value="no">Termin absagen</button>
+  </form>
+  {% endif %}
+  {% else %}
+  {% if saved %}<div class="gnote">Danke, deine Antwort ist gespeichert: {{ labels[status] }}.</div>{% endif %}
+  <form method="post">
+    <input type="hidden" name="_token" value="{{ csrf_token('guest' ~ token) }}">
+    <div class="rsvp" style="margin-top:0">
+      {% for k, l in {yes: 'Zusagen', maybe: 'Vielleicht', no: 'Absagen'} %}
+        <button class="btn{{ (saved ? status : pick) == k ? ' sug' : '' }}" type="submit" name="status" value="{{ k }}">{{ l }}</button>
+      {% endfor %}
+    </div>
+  </form>
+  {% endif %}
+{% endif %}
+{% endblock %}

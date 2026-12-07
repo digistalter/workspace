@@ -1,0 +1,46 @@
+# Workspace – Regeln für Apache (Webspace). Das Wurzelverzeichnis der Domain muss auf diesen Ordner „public“ zeigen.
+
+Options -Indexes -MultiViews
+DirectoryIndex index.php
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Versteckte Dateien (.env, .git …) nie ausliefern; .well-known bleibt für Zertifikate erreichbar
+    RewriteRule (^|/)\.(?!well-known/) - [F,L]
+
+    # HTTPS erzwingen (zusätzlich prüft der Workspace selbst)
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+    RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:\d+)?$ [NC]
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+
+    # Authorization-Kopfzeile an PHP weiterreichen
+    RewriteCond %{HTTP:Authorization} .+
+    RewriteRule ^ - [E=HTTP_AUTHORIZATION:%0]
+
+    # Vorhandene Dateien direkt ausliefern, alles andere an den Workspace
+    RewriteCond %{REQUEST_FILENAME} -f
+    RewriteRule ^ - [L]
+    RewriteRule ^ index.php [L]
+</IfModule>
+
+<IfModule !mod_rewrite.c>
+    # Ohne mod_rewrite funktioniert der Workspace nicht
+    ErrorDocument 404 "mod_rewrite fehlt. Bitte beim Anbieter aktivieren."
+</IfModule>
+
+# Gebaute Programmteile lange zwischenspeichern (Dateinamen ändern sich bei jedem Update)
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType application/javascript "access plus 1 year"
+    ExpiresByType text/css "access plus 1 year"
+</IfModule>
+
+# PHP-Dateien außer den Einstiegen nie direkt ausführen
+<FilesMatch "\.php$">
+    Require all denied
+</FilesMatch>
+<FilesMatch "^(index|install)\.php$">
+    Require all granted
+</FilesMatch>

@@ -1,0 +1,186 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controller\Api;
+
+use App\Calendar\TaskView;
+use App\Entity\Event;
+use App\Entity\Member;
+use App\Entity\Task;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Routing\Attribute\Route;
+
+/** Aufgaben: anlegen, zuteilen, abhaken. Wann daran gearbeitet wird, steht in Arbeitsblöcken im Kalender. */
+#[Route('/api/tasks')]
+final class TaskController extends ApiBase
+{
+    public function __construct(private readonly EntityManagerInterface $em, private readonly TaskView $view) {}
+
+    #[Route('', methods: ['GET'])]
+    public function list(): JsonResponse
+    {
+        return new JsonResponse($this->view->list($this->me()));
+    }
+
+    /** Ungelesene Hinweise (für Meldungen und den Punkt in der Navigation) */
+    #[Route('/news', methods: ['GET'])]
+    public function news(): JsonResponse
+    {
+        return new JsonResponse($this->view->news($this->me()));
+    }
+
+    #[Route('', methods: ['POST'])]
+    public function create(Request $r): JsonResponse
+    {
+        $b = $this->body($r);
+        $me = $this->me();
+        if ('' === trim((string) ($b['title'] ?? ''))) {
+            return $this->fail('Gib der Aufgabe einen Titel.');
+        }
+        $t = new Task($me, $this->person($b['assignee'] ?? null) ?? $me, (string) $b['title']);
+        $error = $this->apply($t, $b);
+        if (null !== $error) {
+            return $this->fail($error);
+        }
+        $this->em->persist($t);
+        $this->em->flush();
+
+        return new JsonResponse($this->one($t));
+    }
+
+    #[Route('/{id}', methods: ['PATCH'], requirements: ['id' => '\d+'])]
+    public function update(int $id, Request $r): JsonResponse
+    {
+        $t = $this->task($id, true);
+        $b = $this->body($r);
+        // Titel, Termin und Zuteilung bestimmt, wer vergeben hat; die verantwortliche Person ändert Unteraufgaben und Notiz
+        if (!$t->maySchedule($this->me())) {
+            unset($b['title'], $b['mode'], $b['due'], $b['rhythm'], $b['rday'], $b['assignee']);
+        }
+        if (isset($b['title'])) {
+            $t->setTitle((string) $b['title']);
+        }
+        if (\array_key_exists('assignee', $b) && null !== ($p = $this->person($b['assignee']))) {
+            $t->setAssignee($p, $this->me());
+        }
+        $error = $this->apply($t, $b);
+        if (null !== $error) {
+            return $this->fail($error);
+        }
+        $t->touch();
+        $this->em->flush();
+
+        return new JsonResponse($this->one($t));
+    }
+
+    #[Route('/{id}', methods: ['DELETE'], requirements: ['id' => '\d+'])]
+    public function delete(int $id): JsonResponse
+    {
+        $t = $this->task($id);
+        if ($t->getOwner() !== $this->me()) {
+            return $this->fail('Löschen kann nur, wer die Aufgabe angelegt hat.', 403);
+        }
+        // Arbeitsblöcke verschwinden mit der Aufgabe
+        foreach ($this->em->getRepository(Event::class)->findBy(['task' => $t]) as $e) {
+            $this->em->remove($e);
+        }
+        $this->em->remove($t);
+        $this->em->flush();
+
+        return new JsonResponse(['ok' => true]);
+    }
+
+    /** Abhaken: index = Unteraufgabe oder 'all'; day = Tag (Routinen: dessen Zeitraum) */
+    #[Route('/{id}/check', methods: ['POST'], requirements: ['id' => '\d+'])]
+    public function check(int $id, Request $r): JsonResponse
+    {
+        $t = $this->task($id);
+        $b = $this->body($r);
+        $day = isset($b['day']) ? \DateTimeImmutable::createFromFormat('!Y-m-d', (string) $b['day']) : null;
+        $index = 'all' === ($b['index'] ?? 'all') ? 'all' : (int) $b['index'];
+        if (!$t->mayCheck($this->me(), $index)) {
+            return $this->fail('Du kannst nur deine eigenen Unteraufgaben abhaken.', 403);
+        }
+        $t->check($index, isset($b['done']) ? (bool) $b['done'] : null, false === $day ? null : $day, $this->me());
+        $this->em->flush();
+
+        return new JsonResponse($this->one($t));
+    }
+
+    #[Route('/{id}/seen', methods: ['POST'], requirements: ['id' => '\d+'])]
+    public function seen(int $id): JsonResponse
+    {
+        $t = $this->task($id);
+        if (null !== $t->newsFor($this->me())) {
+            $t->markSeen($this->me());
+            $this->em->flush();
+        }
+
+        return new JsonResponse(['ok' => true]);
+    }
+
+    /** @param array<string, mixed> $b */
+    private function apply(Task $t, array $b): ?string
+    {
+        if (isset($b['note'])) {
+            $t->setNote(mb_substr((string) $b['note'], 0, 5000));
+        }
+        if (isset($b['mode'])) {
+            $due = isset($b['due']) ? \DateTimeImmutable::createFromFormat('!Y-m-d', (string) $b['due']) : false;
+            if ('due' === $b['mode'] && false === $due) {
+                return 'Gib an, bis wann die Aufgabe erledigt sein soll.';
+            }
+            $t->setSchedule((string) $b['mode'], false === $due ? null : $due, (string) ($b['rhythm'] ?? ''), isset($b['rday']) ? (int) $b['rday'] : null);
+        }
+        // Routinen sind persönlich
+        if ('routine' === $t->getMode()) {
+            $t->setAssignee($t->getOwner(), $t->getOwner());
+        }
+        if (isset($b['items']) && \is_array($b['items'])) {
+            $ids = array_map(static fn (Member $m) => $m->getId(), $this->em->getRepository(Member::class)->findAll());
+            $items = array_values(array_map(static fn ($x) => \is_array($x) ? $x : ['t' => (string) $x], $b['items']));
+            foreach ($items as $i => $x) {
+                if (isset($x['who']) && !\in_array((int) $x['who'], $ids, true)) {
+                    $items[$i]['who'] = null;
+                }
+            }
+            $before = array_column($t->getItems(), 'who');
+            $t->setItems($items);
+            // Wer neu eine Unteraufgabe bekommt, sieht einen Hinweis
+            foreach (array_unique(array_filter(array_column($t->getItems(), 'who'))) as $who) {
+                if (!\in_array($who, $before, true) && $who !== $t->getAssignee()->getId() && null !== ($m = $this->em->find(Member::class, $who))) {
+                    $t->notify($m, 'new', $this->me());
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /** @return array<string, mixed> */
+    private function one(Task $t): array
+    {
+        return $this->view->json($t, $this->me(), $this->view->blocks([$t])[$t->getId()] ?? []);
+    }
+
+    private function task(int $id, bool $edit = false): Task
+    {
+        $t = $this->em->find(Task::class, $id);
+        $me = $this->me();
+        if (!$t instanceof Task || !$t->involves($me) || ($edit && $t->getOwner() !== $me && $t->getAssignee() !== $me)) {
+            throw $this->createNotFoundException();
+        }
+
+        return $t;
+    }
+
+    private function person(mixed $id): ?Member
+    {
+        $m = null === $id ? null : $this->em->find(Member::class, (int) $id);
+
+        return $m instanceof Member ? $m : null;
+    }
+}

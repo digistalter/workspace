@@ -1,0 +1,31 @@
+framework:
+    rate_limiter:
+        # Zweiter Faktor: 5 falsche Codes in 15 Minuten, dann gesperrt
+        two_factor:
+            policy: fixed_window
+            limit: 5
+            interval: '15 minutes'
+        # Terminlinks: Buchungsversuche je IP-Adresse
+        booking:
+            policy: sliding_window
+            limit: 10
+            interval: '1 hour'
+    secret: '%env(APP_SECRET)%'
+    trusted_proxies: '%env(default::TRUSTED_PROXIES)%'
+    session:
+        handler_id: App\Session\WorkspaceSessionHandler
+        name: ws_session
+        cookie_secure: auto
+        cookie_httponly: true
+        cookie_samesite: strict
+        cookie_lifetime: 0
+        # Abmeldung nach 8 Stunden ohne Aktivität
+        gc_maxlifetime: 28800
+    http_method_override: false
+    handle_all_throwables: true
+
+when@test:
+    framework:
+        test: true
+        session:
+            storage_factory_id: session.storage.factory.mock_file

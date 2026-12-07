@@ -1,0 +1,1 @@
+export interface NoteItem { id: number; title: string; owner: number; mine: boolean; all: boolean; with: number[]; shared: boolean; version: number; updatedAt: string; updatedBy: number | null; updatedByName: string | null; editing: { id: number; name: string } | null; preview?: string; body?: string }

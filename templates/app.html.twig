@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+  <meta name="referrer" content="no-referrer">
+{{ include('_webapp.html.twig') }}
+  <link rel="icon" id="ws-icon" href="{{ workspace_favicon() }}" type="image/svg+xml">
+  <title>{{ boot.workspace }}</title>
+  <script type="application/json" id="boot">{{ boot|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_UNESCAPED_UNICODE'))|raw }}</script>
+  {{ vite_tags('app') }}
+  {{ workspace_theme() }}
+</head>
+<body>{{ include('_titlebar.html.twig') }}<div id="app"></div></body>
+</html>

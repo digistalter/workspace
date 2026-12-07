@@ -1,0 +1,7 @@
+<h2>Notfallcodes</h2>
+<p class="alead">Mit diesen Codes kommst du hinein, wenn du dein Handy einmal nicht hast. Jeder Code gilt nur einmal.</p>
+<div class="codes">{% for c in codes %}<span>{{ c }}</span>{% endfor %}</div>
+<div class="row2" style="margin-bottom:18px"><button type="button" class="btn" data-download="{{ codes|join('\n') }}">Herunterladen</button><button type="button" class="btn" data-print>Drucken</button></div>
+<label class="cbox"><input type="checkbox" name="saved" value="1" required> <span>Ich habe die Codes sicher abgelegt</span></label>
+<div style="height:14px"></div>
+<button class="btn sug wide" type="submit">Weiter</button>

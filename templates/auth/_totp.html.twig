@@ -1,0 +1,7 @@
+<h2>Zwei-Faktor einrichten</h2>
+<p class="alead">Scanne den Code mit einer Authenticator-App, zum Beispiel Aegis oder 1Password, und gib die sechs Ziffern ein.</p>
+{% if error %}<div class="err">{{ error }}</div>{% endif %}
+<div class="qrwrap"><div class="qr">{{ qr|raw }}</div></div>
+<div class="manual"><span>Kein Scannen möglich? Gib diesen Schlüssel in der App ein:</span><b class="mono">{{ secret }}</b></div>
+<label class="field"><span>Code aus der App</span><input class="inp code" name="code" placeholder="000 000" inputmode="numeric" autocomplete="one-time-code" required autofocus></label>
+<button class="btn sug wide" type="submit">Bestätigen</button>

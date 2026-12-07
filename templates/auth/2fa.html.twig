@@ -1,0 +1,35 @@
+{% extends 'auth/base.html.twig' %}
+{% block title %}Bestätigen{% endblock %}
+{% block card %}
+  {% set check = checkPathUrl ? checkPathUrl : path(checkPathRoute) %}
+  <h2>Bestätigen</h2>
+  {% if twoFactorProvider == 'passkey' %}
+    <p class="alead">Bestätige die Anmeldung mit deinem Passkey.</p>
+    <form method="post" action="{{ check }}" data-passkey-form>
+      {% if authenticationError %}<div class="err">Das hat nicht geklappt. Bitte versuche es noch einmal.</div>{% endif %}
+      <div class="err" data-passkey-error hidden>Der Passkey wurde nicht bestätigt. Bitte versuche es noch einmal.</div>
+      <input type="hidden" name="{{ authCodeParameterName }}" data-passkey-code>
+      {% if isCsrfProtectionEnabled %}<input type="hidden" name="{{ csrfParameterName }}" value="{{ csrf_token(csrfTokenId) }}">{% endif %}
+      <div class="aactions"><a class="btn wide" href="{{ logoutPath }}">Abbrechen</a><button class="btn sug wide" type="button" data-passkey-login="{{ path('passkey_login_options') }}">Mit Passkey bestätigen</button></div>
+    </form>
+    <div class="alinks">
+      {% if 'totp' in availableTwoFactorProviders %}<a href="{{ path('2fa_login', {preferProvider: 'totp'}) }}">Code aus der App verwenden</a>{% endif %}
+      <details class="small"><summary>Notfallcode verwenden</summary>
+        <form method="post" action="{{ check }}" style="margin-top:10px">
+          <label class="field"><span>Notfallcode</span><input class="inp code" name="{{ authCodeParameterName }}" autocomplete="off" required></label>
+          {% if isCsrfProtectionEnabled %}<input type="hidden" name="{{ csrfParameterName }}" value="{{ csrf_token(csrfTokenId) }}">{% endif %}
+          <button class="btn wide" type="submit">Bestätigen</button>
+        </form>
+      </details>
+    </div>
+  {% else %}
+    <p class="alead">Gib den sechsstelligen Code aus deiner Authenticator-App ein. Ohne Handy geht auch ein Notfallcode.</p>
+    <form method="post" action="{{ check }}">
+      {% if authenticationError %}<div class="err">Der Code stimmt nicht.</div>{% endif %}
+      <label class="field"><span>Code</span><input class="inp code" name="{{ authCodeParameterName }}" autocomplete="one-time-code" inputmode="text" placeholder="000 000" autofocus required></label>
+      {% if isCsrfProtectionEnabled %}<input type="hidden" name="{{ csrfParameterName }}" value="{{ csrf_token(csrfTokenId) }}">{% endif %}
+      <div class="aactions"><a class="btn wide" href="{{ logoutPath }}">Abbrechen</a><button class="btn sug wide" type="submit">Bestätigen</button></div>
+    </form>
+    {% if 'passkey' in availableTwoFactorProviders %}<div class="alinks"><a href="{{ path('2fa_login', {preferProvider: 'passkey'}) }}">Mit Passkey bestätigen</a></div>{% endif %}
+  {% endif %}
+{% endblock %}

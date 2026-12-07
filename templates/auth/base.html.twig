@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+  <meta name="referrer" content="no-referrer">
+{{ include('_webapp.html.twig') }}
+  <link rel="icon" id="ws-icon" href="{{ workspace_favicon() }}" type="image/svg+xml">
+  <title>{% block title %}Anmelden{% endblock %}</title>
+  {{ vite_tags('auth') }}
+  {{ workspace_theme() }}
+</head>
+<body>
+  {{ include('_titlebar.html.twig') }}
+  <div class="auth"><div class="acard">
+    {% if step is defined and step %}<div class="astep">Schritt {{ step }} von {{ total }}</div>{% endif %}
+    {% block card %}{% endblock %}
+  </div></div>
+</body>
+</html>
