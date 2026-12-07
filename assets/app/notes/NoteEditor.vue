@@ -106,33 +106,26 @@ function done() { editor.value?.commands.blur(); (document.activeElement as HTML
 <template>
   <div class="ned" :class="{ ro: readonly, typing: focused }">
     <div v-if="editor && !readonly" class="ntools" role="toolbar" aria-label="Formatierung" @mousedown="keep">
-      <template v-if="!blocks">
-        <select class="inp nblock" :value="block()" aria-label="Absatzart" @change="setBlock(($event.target as HTMLSelectElement).value)">
-          <option value="p">Normal</option><option value="h2">Überschrift</option><option value="h3">Unterüberschrift</option>
-        </select>
-        <button type="button" class="ntb naa" title="Absatzart" @click="blocks = true">Aa</button>
-        <span class="nsep"></span>
-        <button type="button" class="ntb nb" :class="{ on: editor.isActive('bold') }" title="Fett (Strg+B)" @click="tb((c) => c.toggleBold())">F</button>
-        <button type="button" class="ntb ni" :class="{ on: editor.isActive('italic') }" title="Kursiv (Strg+I)" @click="tb((c) => c.toggleItalic())">K</button>
-        <button type="button" class="ntb nu" :class="{ on: editor.isActive('underline') }" title="Unterstrichen (Strg+U)" @click="tb((c) => c.toggleUnderline())">U</button>
-        <span class="nsep"></span>
-        <button type="button" class="ntb" :class="{ on: editor.isActive('bulletList') }" title="Aufzählung" @click="tb((c) => c.toggleBulletList())"><Icon name="list" /></button>
-        <button type="button" class="ntb" :class="{ on: editor.isActive('orderedList') }" title="Nummerierte Liste" @click="tb((c) => c.toggleOrderedList())"><Icon name="olist" /></button>
-        <span class="nsep"></span>
-        <button type="button" class="ntb" :class="{ on: editor.isActive('link') }" title="Link" @click="openLink"><Icon name="link" /></button>
-        <button type="button" class="ntb" title="Bild" :disabled="uploading" @click="picker?.click()"><span v-if="uploading" class="spin"></span><Icon v-else name="image" /></button>
-        <button type="button" class="ntb" :class="{ on: editor.isActive('table') }" title="Tabelle" @click="tb((c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }))"><Icon name="table" /></button>
-        <span class="nfill"></span>
-        <button type="button" class="ndone" @click="done">Fertig</button>
-      </template>
-      <template v-else>
-        <button v-for="[v, l] in BLOCKS" :key="v" type="button" class="nbk" :class="{ on: block() === v }" @click="setBlock(v); blocks = false">{{ l }}</button>
-        <span class="nfill"></span>
-        <button type="button" class="ntb" title="Zurück" @click="blocks = false"><Icon name="x" /></button>
-      </template>
+      <button type="button" class="ntb naa" :class="{ on: blocks }" title="Absatzart" @click="blocks = !blocks">Aa</button>
+      <span class="nsep"></span>
+      <button type="button" class="ntb nb" :class="{ on: editor.isActive('bold') }" title="Fett (Strg+B)" @click="tb((c) => c.toggleBold())">F</button>
+      <button type="button" class="ntb ni" :class="{ on: editor.isActive('italic') }" title="Kursiv (Strg+I)" @click="tb((c) => c.toggleItalic())">K</button>
+      <button type="button" class="ntb nu" :class="{ on: editor.isActive('underline') }" title="Unterstrichen (Strg+U)" @click="tb((c) => c.toggleUnderline())">U</button>
+      <span class="nsep"></span>
+      <button type="button" class="ntb" :class="{ on: editor.isActive('bulletList') }" title="Aufzählung" @click="tb((c) => c.toggleBulletList())"><Icon name="list" /></button>
+      <button type="button" class="ntb" :class="{ on: editor.isActive('orderedList') }" title="Nummerierte Liste" @click="tb((c) => c.toggleOrderedList())"><Icon name="olist" /></button>
+      <span class="nsep"></span>
+      <button type="button" class="ntb" :class="{ on: editor.isActive('link') }" title="Link" @click="openLink"><Icon name="link" /></button>
+      <button type="button" class="ntb" title="Bild" :disabled="uploading" @click="picker?.click()"><span v-if="uploading" class="spin"></span><Icon v-else name="image" /></button>
+      <button type="button" class="ntb" :class="{ on: editor.isActive('table') }" title="Tabelle" @click="tb((c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }))"><Icon name="table" /></button>
+      <span class="nfill"></span>
+      <button type="button" class="ndone" @click="done">Fertig</button>
+      <div v-if="blocks" class="nbks" role="menu" aria-label="Absatzart">
+        <button v-for="[v, l] in BLOCKS" :key="v" type="button" class="nbk" :class="['nbk-' + v, { on: block() === v }]" role="menuitemradio" :aria-checked="block() === v" @click="setBlock(v); blocks = false">{{ l }}</button>
+      </div>
       <input ref="picker" type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden @change="picked">
     </div>
-    <div v-if="editor && !readonly && editor.isActive('table')" class="ntools nttable" role="toolbar" aria-label="Tabelle">
+    <div v-if="editor && !readonly && editor.isActive('table')" class="nttable" role="toolbar" aria-label="Tabelle">
       <button type="button" class="btn sm" @click="tb((c) => c.addRowAfter())">Zeile einfügen</button>
       <button type="button" class="btn sm" @click="tb((c) => c.addColumnAfter())">Spalte einfügen</button>
       <button type="button" class="btn sm" @click="tb((c) => c.deleteRow())">Zeile löschen</button>
