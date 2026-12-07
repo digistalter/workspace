@@ -60,7 +60,8 @@ final class CalendarController extends ApiBase
     {
         $from = $this->date((string) $r->query->get('from')) ?? new \DateTimeImmutable('monday this week');
         $to = $this->date((string) $r->query->get('to')) ?? $from->modify('+7 days');
-        if ($to <= $from || $from->diff($to)->days > 70) {
+        // Bis gut ein Jahr: die Tagesliste am Handy lädt beim Scrollen bis zu 392 Tage
+        if ($to <= $from || $from->diff($to)->days > 400) {
             return $this->fail('Ungültiger Zeitraum.');
         }
 

@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.0.1 – 7. Dezember 2026
+
+- **Notizen:** aufgeräumte Oberfläche am Handy und am Computer; Liste nach Heute, Diese Woche und Früher, Suche in der Kopfzeile, Formatleiste über der Tastatur
+- **Kalender:** Meldung „Ungültiger Zeitraum“ nach längerem Scrollen in der Tagesliste am Handy behoben
+
 ## 1.0.0 – 7. Dezember 2026
 
 Erste öffentliche Version.

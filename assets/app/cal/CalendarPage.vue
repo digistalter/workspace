@@ -26,7 +26,7 @@ watch(() => [cal.view, ymd(cal.anchor)], () => { sideOpen.value = false })
 const narrow = computed(() => cal.narrow)
 const onMq = () => { cal.narrow = mq.matches; load() }
 let poll = 0
-onMounted(() => { mq.addEventListener('change', onMq); load(); poll = window.setInterval(() => document.visibilityState === 'visible' && !cal.edit && load(), 30000) })
+onMounted(() => { mq.addEventListener('change', onMq); cal.agendaDays = 28; load(); poll = window.setInterval(() => document.visibilityState === 'visible' && !cal.edit && load(), 30000) })
 onUnmounted(() => { mq.removeEventListener('change', onMq); window.clearInterval(poll) })
 watch(() => [cal.view, ymd(cal.anchor)], () => { pref.set('ws.cal.view', cal.view); cal.agendaDays = 28; cal.agendaJump++; load() })
 watch(() => state.tour == null, (ended) => { if (ended && cal.events.some((e) => e.id < 0)) load() })

@@ -15,6 +15,10 @@ interface Person { id: number; name: string; first: string; color: string; avata
 const list = ref<NoteItem[]>([])
 const people = ref<Person[]>([])
 const q = ref('')
+const searchOpen = ref(false)
+const searchEl = ref<HTMLInputElement>()
+function openSearch() { searchOpen.value = true; nextTick(() => searchEl.value?.focus()) }
+function closeSearch() { searchOpen.value = false; q.value = '' }
 const filter = ref<'all' | 'mine' | 'shared'>((pref.get('ws.notes.filter') as any) || 'all')
 function setFilter(f: 'all' | 'mine' | 'shared') { filter.value = f; pref.set('ws.notes.filter', f) }
 const person = (id: number | null) => people.value.find((p) => p.id === id)
@@ -34,7 +38,31 @@ const shown = computed(() => {
   return list.value.filter((n) => (filter.value === 'all' || (filter.value === 'shared') === n.shared) && (!s || (n.title + ' ' + (n.preview ?? '')).toLowerCase().includes(s)))
 })
 const empty = computed(() => (q.value.trim() ? ['search', 'Keine Treffer'] : filter.value === 'shared' ? ['people', 'Keine geteilten Notizen'] : filter.value === 'mine' ? ['note', 'Keine privaten Notizen'] : ['note', 'Noch keine Notizen']))
-const dateShort = (iso: string) => { const d = new Date(iso), t = new Date(); return d.toDateString() === t.toDateString() ? d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: d.getFullYear() === t.getFullYear() ? undefined : '2-digit' }) }
+// Liste in Gruppen: Heute, Diese Woche, Früher
+const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
+const today = () => dayStart(new Date())
+const weekStart = () => { const t = today(); t.setDate(t.getDate() - ((t.getDay() + 6) % 7)); return t }
+const groupOf = (iso: string) => { const d = new Date(iso); return d >= today() ? 'Heute' : d >= weekStart() ? 'Diese Woche' : 'Früher' }
+const groups = computed(() => {
+  const out: { label: string; items: NoteItem[] }[] = []
+  for (const n of shown.value) { const l = groupOf(n.updatedAt); const g = out.find((x) => x.label === l); if (g) g.items.push(n); else out.push({ label: l, items: [n] }) }
+  return out
+})
+const dateShort = (iso: string) => {
+  const d = new Date(iso), g = groupOf(iso)
+  if (g === 'Heute') return d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+  if (g === 'Diese Woche') return d.toLocaleDateString('de-DE', { weekday: 'short' })
+  return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: d.getFullYear() === new Date().getFullYear() ? undefined : '2-digit' })
+}
+// Mit wem geteilt, in Kurzform (Liste und Chip)
+const firstNames = (ids: number[]) => ids.filter((id) => id !== state.me.id).map((id) => person(id)?.first ?? '').filter(Boolean)
+const andJoin = (l: string[]) => (l.length > 1 ? l.slice(0, -1).join(', ') + ' und ' + l[l.length - 1] : l[0] ?? '')
+function shareText(n: NoteItem): string {
+  if (!n.mine) return 'Von ' + (person(n.owner)?.first ?? 'jemand anderem')
+  if (n.all) return 'Für alle'
+  const l = firstNames(n.with)
+  return !l.length ? '' : l.length <= 2 ? 'Mit ' + andJoin(l) : `Mit ${l.length} Personen`
+}
 
 // ---------- Geöffnete Notiz ----------
 const cur = ref<NoteItem | null>(null)
@@ -113,12 +141,24 @@ async function create() {
 
 const metaLine = computed(() => {
   const n = cur.value; if (!n) return ''
-  const who = n.all ? 'Für alle im Workspace' : n.with.length ? 'Geteilt mit ' + names(n) : 'Privat'
-  const owner = !n.mine ? ` · von ${person(n.owner)?.first ?? 'jemand anderem'}` : ''
-  const by = n.updatedBy && n.updatedBy !== state.me.id ? `${n.updatedByName}, ` : ''
-  return `${who}${owner} · zuletzt geändert ${by}${when(n.updatedAt)}`
+  const w = when(n.updatedAt)
+  const by = n.updatedBy && n.updatedBy !== state.me.id && n.updatedByName ? ` von ${n.updatedByName}` : ''
+  return `Geändert ${/^\d/.test(w) ? 'am ' + w : w}${by}`
 })
-const names = (n: NoteItem) => { const l = n.with.filter((id) => id !== state.me.id).map((id) => person(id)?.first ?? '').filter(Boolean); if (!n.mine) l.unshift('dir'); return l.length > 1 ? l.slice(0, -1).join(', ') + ' und ' + l[l.length - 1] : l[0] ?? '' }
+// Teilen-Chip: Gesichter und Kurztext
+const chip = computed(() => {
+  const n = cur.value; if (!n || n.id < 0) return null
+  const ids = !n.mine ? [n.owner] : n.all ? people.value.map((p) => p.id).filter((id) => id !== state.me.id) : n.with.filter((id) => id !== state.me.id)
+  return { faces: ids.slice(0, 3).map(person).filter(Boolean) as Person[], label: shareText(n) || 'Privat' }
+})
+// Am Handy: beim Schreiben Leiste unten ausblenden, Formatleiste sitzt über der Tastatur
+const typing = ref(false)
+watch(typing, (t) => document.body.classList.toggle('ntyping', t))
+onUnmounted(() => document.body.classList.remove('ntyping'))
+const more = ref(false)
+const closeMore = () => { more.value = false }
+onMounted(() => document.addEventListener('click', closeMore))
+onUnmounted(() => document.removeEventListener('click', closeMore))
 
 // ---------- Teilen und löschen ----------
 const sh = ref<null | { mode: 'private' | 'some' | 'all'; ids: number[]; busy: boolean }>(null)
@@ -143,36 +183,52 @@ async function remove() {
 </script>
 
 <template>
-  <div class="hb">
+  <div class="hb nhb" :class="{ nsearching: searchOpen }">
     <button type="button" class="btn sug cnew" title="Neue Notiz" @click="create"><Icon name="plus" /><span class="lbl"> Neue Notiz</span></button>
+    <span class="t nlabel">Notizen</span>
     <span class="spacer"></span>
-    <div class="search csearch"><Icon name="search" /><input v-model="q" name="ws-notizsuche" aria-label="Notizen suchen" type="search" data-bwignore data-1p-ignore data-lpignore="true" data-form-type="other" placeholder="Notizen durchsuchen" autocomplete="off"></div>
+    <div class="search csearch"><Icon name="search" /><input ref="searchEl" v-model="q" name="ws-notizsuche" aria-label="Notizen suchen" type="search" data-bwignore data-1p-ignore data-lpignore="true" data-form-type="other" placeholder="Notizen durchsuchen" autocomplete="off" @keydown.esc="closeSearch"></div>
+    <IconButton class="nsbtn" icon="search" title="Suchen" @click="openSearch" />
+    <IconButton class="nsclose" icon="x" title="Suche schließen" @click="closeSearch" />
     <slot name="user" />
   </div>
   <div class="content contacts notes" :class="{ reading: !!cur }">
     <button type="button" class="fab cfab" title="Neue Notiz" aria-label="Neue Notiz" @click="create"><Icon name="plus" /></button>
     <div class="clist">
       <div class="cseg"><span class="vseg"><button v-for="[k, l] in [['all', 'Alle'], ['mine', 'Privat'], ['shared', 'Geteilt']]" :key="k" type="button" :class="{ on: filter === k }" @click="setFilter(k as any)">{{ l }}</button></span></div>
-      <div v-for="n in shown" :key="n.id" class="crow nrow" :class="{ on: n.id === cur?.id }" @click="open(n)">
-        <div class="w"><b>{{ (n.id === cur?.id ? title.trim() : n.title) || 'Ohne Titel' }}<span v-if="n.shared" class="cshared" :title="n.all ? 'Für alle im Workspace' : 'Geteilt'"><Icon name="people" /></span></b><small>{{ (n.id === cur?.id ? plain(body) : n.preview) || 'Kein Text' }}</small></div>
-        <span class="ndate">{{ dateShort(n.updatedAt) }}</span>
-      </div>
+      <template v-for="g in groups" :key="g.label">
+        <div class="ngh">{{ g.label }}</div>
+        <div class="ngroup">
+          <div v-for="n in g.items" :key="n.id" class="nrow" :class="{ on: n.id === cur?.id }" @click="open(n)">
+            <div class="nt"><b>{{ (n.id === cur?.id ? title.trim() : n.title) || 'Ohne Titel' }}</b><small>{{ dateShort(n.updatedAt) }}</small></div>
+            <p>{{ (n.id === cur?.id ? plain(body) : n.preview) || 'Kein Text' }}</p>
+            <span v-if="shareText(n)" class="nshare"><Icon name="people" />{{ shareText(n) }}</span>
+          </div>
+        </div>
+      </template>
       <div v-if="!shown.length" class="empty" style="height:200px"><Icon :name="empty[0]" /><b>{{ empty[1] }}</b></div>
     </div>
 
     <div v-if="cur" class="cdetail">
-      <div class="rtool"><IconButton class="cback" icon="back" title="Zurück" @click="leave" /><span style="flex:1"></span></div>
+      <div class="nbar">
+        <IconButton class="nback" icon="back" title="Zurück" @click="leave" />
+        <span class="nsaved" :class="{ busy: saving || dirty }"><template v-if="saving || dirty">Speichert …</template><template v-else><Icon name="check" />Gespeichert</template></span>
+        <span class="nfill"></span>
+        <button v-if="chip" type="button" class="nchip" :class="{ ro: !cur.mine }" :title="cur.mine ? 'Teilen' : ''" @click="cur.mine && openShare()">
+          <span v-if="chip.faces.length" class="nfaces"><i v-for="p in chip.faces" :key="p.id" :style="avStyle(p)">{{ p.name[0] }}</i></span><Icon v-else name="lock" />{{ chip.label }}
+        </button>
+        <span v-if="cur.mine && cur.id > 0" class="nmore">
+          <IconButton icon="dots" title="Mehr" @click.stop="more = !more" />
+          <div v-if="more" class="menu" style="right:0;top:calc(100% + 4px);min-width:180px" @click.stop>
+            <button type="button" class="danger" @click="more = false; del = true"><Icon name="trash" /> Löschen …</button>
+          </div>
+        </span>
+      </div>
       <div class="cbody nbody">
         <div v-if="locked" class="lockbar live"><span class="avatar sm" :style="avStyle(person(cur.editing!.id))">{{ cur.editing!.name[0] }}</span><div class="w"><b>{{ cur.editing!.name }} schreibt gerade …</b><small>Du kannst gleich weiterschreiben.</small></div></div>
-        <div class="nhead">
-          <input ref="titleEl" v-model="title" class="ntitle" placeholder="Titel" maxlength="200" :readonly="locked || cur.id < 0" aria-label="Titel" @keydown.enter.prevent="bodyEl?.focus()" @keydown.tab.exact.prevent="bodyEl?.focus()">
-          <template v-if="cur.mine && cur.id > 0">
-            <button type="button" class="btn" @click="openShare"><Icon :name="cur.shared ? 'people' : 'lock'" /> {{ cur.shared ? 'Geteilt' : 'Teilen' }}</button>
-            <IconButton icon="trash" title="Notiz löschen" @click="del = true" />
-          </template>
-        </div>
-        <p class="nmeta">{{ metaLine }}<span v-if="saving || dirty" class="nsave"> · speichert …</span></p>
-        <NoteEditor ref="bodyEl" v-model="body" :readonly="locked || cur.id < 0" :note-id="cur.id" />
+        <input ref="titleEl" v-model="title" class="ntitle" placeholder="Titel" maxlength="200" :readonly="locked || cur.id < 0" aria-label="Titel" @keydown.enter.prevent="bodyEl?.focus()" @keydown.tab.exact.prevent="bodyEl?.focus()">
+        <p class="nmeta">{{ metaLine }}</p>
+        <NoteEditor ref="bodyEl" v-model="body" :readonly="locked || cur.id < 0" :note-id="cur.id" @typing="typing = $event" />
       </div>
     </div>
     <div v-else class="cdetail cidle">

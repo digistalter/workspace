@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
 import StarterKit from '@tiptap/starter-kit'
 import Image from '@tiptap/extension-image'
@@ -11,7 +11,16 @@ import { api, toast } from '../api'
 
 // Formatierter Text für Notizen: Überschriften, Fett, Kursiv, Unterstrichen, Aufzählungen, Links, Bilder, Tabellen
 const props = defineProps<{ modelValue: string; readonly?: boolean; noteId: number }>()
-const emit = defineEmits<{ 'update:modelValue': [string] }>()
+const emit = defineEmits<{ 'update:modelValue': [string]; typing: [boolean] }>()
+
+// Schreibt man gerade (Fokus im Text)? Am Handy steht die Formatleiste dann über der Tastatur.
+const focused = ref(false)
+let blurTimer = 0
+function setFocus(on: boolean) {
+  window.clearTimeout(blurTimer)
+  if (on) { focused.value = true; emit('typing', true); return }
+  blurTimer = window.setTimeout(() => { focused.value = false; blocks.value = false; emit('typing', false) }, 120)
+}
 
 const editor = useEditor({
   content: props.modelValue,
@@ -29,8 +38,14 @@ const editor = useEditor({
     handleDrop: (_v, e) => { const f = imageFile((e as DragEvent).dataTransfer?.files); if (!f) return false; e.preventDefault(); upload(f); return true },
   },
   onUpdate: ({ editor: ed }) => emit('update:modelValue', ed.isEmpty ? '' : ed.getHTML()),
+  onFocus: () => setFocus(true),
+  onBlur: () => setFocus(false),
 })
-onBeforeUnmount(() => editor.value?.destroy())
+// Höhe der Bildschirmtastatur (iOS verschiebt nur den sichtbaren Ausschnitt)
+const vv = window.visualViewport
+const kb = () => { if (vv) document.documentElement.style.setProperty('--kb', Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) + 'px') }
+onMounted(() => { vv?.addEventListener('resize', kb); vv?.addEventListener('scroll', kb); kb() })
+onBeforeUnmount(() => { vv?.removeEventListener('resize', kb); vv?.removeEventListener('scroll', kb); window.clearTimeout(blurTimer); if (focused.value) emit('typing', false); editor.value?.destroy() })
 
 // Inhalt von außen (andere Notiz, Änderung von jemand anderem) übernehmen, ohne dass das als Änderung zählt
 watch(() => props.modelValue, (v) => { const ed = editor.value; if (ed && v !== (ed.isEmpty ? '' : ed.getHTML())) ed.commands.setContent(v || '', { emitUpdate: false }) })
@@ -80,25 +95,41 @@ async function upload(f: File) {
 function picked(e: Event) { const i = e.target as HTMLInputElement; const f = imageFile(i.files); i.value = ''; if (f) upload(f) }
 
 const tb = (cmd: (c: any) => any) => cmd(editor.value!.chain().focus()).run()
+// Knöpfe der Leiste nehmen dem Text nicht den Fokus (sonst schließt am Handy die Tastatur)
+const keep = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest('select')) e.preventDefault() }
+// Handy: „Aa“ zeigt die Absatzarten in derselben Zeile
+const blocks = ref(false)
+const BLOCKS = [['p', 'Normal'], ['h2', 'Überschrift'], ['h3', 'Unterüberschrift']] as const
+function done() { editor.value?.commands.blur(); (document.activeElement as HTMLElement | null)?.blur() }
 </script>
 
 <template>
-  <div class="ned" :class="{ ro: readonly }">
-    <div v-if="editor && !readonly" class="ntools" role="toolbar" aria-label="Formatierung">
-      <select class="inp nblock" :value="block()" aria-label="Absatzart" @change="setBlock(($event.target as HTMLSelectElement).value)">
-        <option value="p">Normal</option><option value="h2">Überschrift</option><option value="h3">Unterüberschrift</option>
-      </select>
-      <span class="nsep"></span>
-      <button type="button" class="ntb nb" :class="{ on: editor.isActive('bold') }" title="Fett (Strg+B)" @click="tb((c) => c.toggleBold())">F</button>
-      <button type="button" class="ntb ni" :class="{ on: editor.isActive('italic') }" title="Kursiv (Strg+I)" @click="tb((c) => c.toggleItalic())">K</button>
-      <button type="button" class="ntb nu" :class="{ on: editor.isActive('underline') }" title="Unterstrichen (Strg+U)" @click="tb((c) => c.toggleUnderline())">U</button>
-      <span class="nsep"></span>
-      <button type="button" class="ntb" :class="{ on: editor.isActive('bulletList') }" title="Aufzählung" @click="tb((c) => c.toggleBulletList())"><Icon name="list" /></button>
-      <button type="button" class="ntb" :class="{ on: editor.isActive('orderedList') }" title="Nummerierte Liste" @click="tb((c) => c.toggleOrderedList())"><Icon name="olist" /></button>
-      <span class="nsep"></span>
-      <button type="button" class="ntb" :class="{ on: editor.isActive('link') }" title="Link" @click="openLink"><Icon name="link" /></button>
-      <button type="button" class="ntb" title="Bild" :disabled="uploading" @click="picker?.click()"><span v-if="uploading" class="spin"></span><Icon v-else name="image" /></button>
-      <button type="button" class="ntb" :class="{ on: editor.isActive('table') }" title="Tabelle" @click="tb((c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }))"><Icon name="table" /></button>
+  <div class="ned" :class="{ ro: readonly, typing: focused }">
+    <div v-if="editor && !readonly" class="ntools" role="toolbar" aria-label="Formatierung" @mousedown="keep">
+      <template v-if="!blocks">
+        <select class="inp nblock" :value="block()" aria-label="Absatzart" @change="setBlock(($event.target as HTMLSelectElement).value)">
+          <option value="p">Normal</option><option value="h2">Überschrift</option><option value="h3">Unterüberschrift</option>
+        </select>
+        <button type="button" class="ntb naa" title="Absatzart" @click="blocks = true">Aa</button>
+        <span class="nsep"></span>
+        <button type="button" class="ntb nb" :class="{ on: editor.isActive('bold') }" title="Fett (Strg+B)" @click="tb((c) => c.toggleBold())">F</button>
+        <button type="button" class="ntb ni" :class="{ on: editor.isActive('italic') }" title="Kursiv (Strg+I)" @click="tb((c) => c.toggleItalic())">K</button>
+        <button type="button" class="ntb nu" :class="{ on: editor.isActive('underline') }" title="Unterstrichen (Strg+U)" @click="tb((c) => c.toggleUnderline())">U</button>
+        <span class="nsep"></span>
+        <button type="button" class="ntb" :class="{ on: editor.isActive('bulletList') }" title="Aufzählung" @click="tb((c) => c.toggleBulletList())"><Icon name="list" /></button>
+        <button type="button" class="ntb" :class="{ on: editor.isActive('orderedList') }" title="Nummerierte Liste" @click="tb((c) => c.toggleOrderedList())"><Icon name="olist" /></button>
+        <span class="nsep"></span>
+        <button type="button" class="ntb" :class="{ on: editor.isActive('link') }" title="Link" @click="openLink"><Icon name="link" /></button>
+        <button type="button" class="ntb" title="Bild" :disabled="uploading" @click="picker?.click()"><span v-if="uploading" class="spin"></span><Icon v-else name="image" /></button>
+        <button type="button" class="ntb" :class="{ on: editor.isActive('table') }" title="Tabelle" @click="tb((c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }))"><Icon name="table" /></button>
+        <span class="nfill"></span>
+        <button type="button" class="ndone" @click="done">Fertig</button>
+      </template>
+      <template v-else>
+        <button v-for="[v, l] in BLOCKS" :key="v" type="button" class="nbk" :class="{ on: block() === v }" @click="setBlock(v); blocks = false">{{ l }}</button>
+        <span class="nfill"></span>
+        <button type="button" class="ntb" title="Zurück" @click="blocks = false"><Icon name="x" /></button>
+      </template>
       <input ref="picker" type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden @change="picked">
     </div>
     <div v-if="editor && !readonly && editor.isActive('table')" class="ntools nttable" role="toolbar" aria-label="Tabelle">

@@ -10,24 +10,30 @@ Du nutzt den Workspace im Browser oder installierst ihn als App auf Handy, Table
 
 ## So sieht es aus
 
-<table>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/mail.png" alt="E-Mail mit geöffneter Unterhaltung"><br><sub><b>E-Mail:</b> Unterhaltungen, gemeinsame Postfächer, eigene Ordner</sub></td>
-    <td width="50%"><img src="docs/screenshots/kontakte.png" alt="Kontakt mit den letzten Mails"><br><sub><b>Kontakte:</b> mit den letzten Mails auf einen Blick</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/notizen-dunkel.png" alt="Notizen im dunklen Modus"><br><sub><b>Notizen:</b> geteilt oder privat, hier im dunklen Modus</sub></td>
-    <td width="50%">
-      <table>
-        <tr>
-          <td><img src="docs/screenshots/handy-kalender.png" alt="Kalender am Handy"></td>
-          <td><img src="docs/screenshots/handy-mail.png" alt="E-Mail am Handy"></td>
-        </tr>
-      </table>
-      <sub><b>Am Handy:</b> als App installiert, mit Leiste unten</sub>
-    </td>
-  </tr>
-</table>
+### E-Mail
+Unterhaltungen, gemeinsame Postfächer, eigene Ordner
+
+![E-Mail mit geöffneter Unterhaltung](docs/screenshots/mail.png)
+
+### Kontakte
+Mit den letzten Mails auf einen Blick
+
+![Kontakt mit den letzten Mails](docs/screenshots/kontakte.png)
+
+### Notizen
+Geteilt oder privat, mit Bildern und Tabellen
+
+![Geöffnete Notiz](docs/screenshots/notizen.png)
+
+### Am Handy
+Als App installiert, mit Leiste unten
+
+![Kalender, E-Mail und Notizen am Handy](docs/screenshots/handy.png)
+
+### Dunkler Modus
+Folgt der Einstellung des Geräts
+
+![E-Mail im dunklen Modus](docs/screenshots/dunkel.png)
 
 <sub>Alle Namen und Inhalte in den Bildern sind erfunden.</sub>
 
@@ -81,7 +87,7 @@ Die Installation dauert etwa 30 Minuten. Du brauchst dafür keine Programmierken
 ### Schritt 1: Paket herunterladen
 
 Öffne rechts auf dieser Seite **Releases** und lade bei der neuesten Version die Datei
-**`workspace-1.0.0-neuinstallation.zip`** herunter.
+**`workspace-1.0.1-neuinstallation.zip`** herunter.
 
 > ⚠️ Nimm **nicht** den grünen Knopf „Code → Download ZIP“. Darin fehlen wichtige Teile, und die Installation funktioniert damit nicht.
 

@@ -15,6 +15,17 @@ final class CalendarTest extends WorkspaceTestCase
         return [$mon, $mon->modify('+7 days')];
     }
 
+    public function testPhoneAgendaMayLoadAFullYear(): void
+    {
+        $this->client->loginUser($this->member('anna', Member::ROLE_ADMIN));
+        $this->api('GET', '/api/calendar?from=2026-12-07&to=2028-01-03');
+        self::assertSame(200, $this->httpStatus());
+        $this->api('GET', '/api/calendar?from=2026-12-07&to=2028-02-07');
+        self::assertSame(422, $this->httpStatus());
+        $this->api('GET', '/api/calendar?from=2026-12-07&to=2026-12-07');
+        self::assertSame(422, $this->httpStatus());
+    }
+
     public function testOthersSeeBusyForPrivateEntries(): void
     {
         [$mon] = $this->week();
