@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.0.9 – 8. Dezember 2026
+
+- **Gemeinsames Postfach am Handy:** Hinweise wie „hat geantwortet“ so breit wie die Nachrichten
+- **E-Mail am Handy:** Hinweis zu blockierten Bildern mit zwei gleich großen Knöpfen unter dem Text
+- **Suche am Handy:** Titel ganz sichtbar, Datum in der zweiten Zeile, keine Tastenhinweise
+
 ## 1.0.8 – 8. Dezember 2026
 
 - **Als App am Handy:** auch die Statusleiste oben hat überall die Farbe der Kopfzeile, nicht nur in geöffneten Notizen und Aufgaben
