@@ -1,5 +1,13 @@
 # Änderungen
 
+## 1.0.6 – 8. Dezember 2026
+
+- **Aufgaben am Handy:** Menüs in der geöffneten Aufgabe nicht mehr durchsichtig
+- **Lange Titel und Schritte** werden gekürzt oder umbrechen, statt abgeschnitten zu werden
+- **Einplanen:** der Vorschlag „Frei“ liegt immer in der Arbeitszeit
+- **Notiz anhängen:** die Suche bleibt am Handy ganz sichtbar
+- **Notizen:** der Hinweis auf die Aufgabe verdrängt „Privat“ nicht mehr
+
 ## 1.0.5 – 8. Dezember 2026
 
 - **Aufgaben als eigener Bereich:** eigenes Symbol unter Kalender, mit Meine, Vergeben, Routinen, Erledigt und einem Blick aufs Team
