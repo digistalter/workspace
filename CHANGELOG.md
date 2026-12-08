@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.0.4 – 8. Dezember 2026
+
+- **Aufgaben:** Gruppe „Diese Woche“ wieder in voller Breite statt in schmalen Spalten
+
 ## 1.0.3 – 7. Dezember 2026
 
 - **Kontakte:** am Computer in drei Spalten mit Verlauf aus Mails und Terminen; am Handy über die Reiter Angaben und Verlauf
