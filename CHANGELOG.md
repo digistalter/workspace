@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.0.7 – 8. Dezember 2026
+
+- **Als App am Handy:** Statusleiste oben und Rand unten haben die Farben von Kopfzeile und Leiste, die App wirkt dadurch aus einem Guss
+
 ## 1.0.6 – 8. Dezember 2026
 
 - **Aufgaben am Handy:** Menüs in der geöffneten Aufgabe nicht mehr durchsichtig
