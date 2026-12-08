@@ -869,3 +869,9 @@ a.prow.go { text-decoration: none; color: inherit; }
 /* Handy: Kopfzeile oben angeheftet; Safari färbt die Statusleiste nach angehefteten Leisten am oberen Rand */
 @media (max-width: 760px) { .hb { position: sticky; top: 0; z-index: 6; } }
 @media (max-width: 760px) { html:has(.app), html:has(.app) body { background: var(--paper); } .app { background: var(--bg); } }
+@media (max-width: 760px) {
+  .imgblock { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 12px; }
+  .imgblock > .ic { display: none; }
+  .imgblock > span { grid-column: 1 / -1; }
+  .imgblock .btn { align-self: stretch; justify-content: center; width: auto; min-width: 0; height: auto; min-height: 34px; padding: 6px 10px; line-height: 1.25; white-space: normal; }
+}

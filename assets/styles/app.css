@@ -546,7 +546,7 @@ mark { background: var(--accent-soft); color: inherit; border-radius: 3px; paddi
   .mail .side, .cal .side, .set .side { display: none; }
   .mail.reading .list { display: none; } .mail:not(.reading) .reader { display: none; }
   .page { padding: 18px; }
-  .msg, .reply { margin-left: 12px; margin-right: 12px; } .msg .mb { padding-left: 16px; }
+  .msg, .reply, .lockbar, .imgblock, .replyrow, .atts { margin-left: 12px; margin-right: 12px; } .msg .mb { padding-left: 16px; }
   .rhead { padding: 16px 14px 4px; }
   .agenda { overflow: auto; padding: 6px 0 12px; background: var(--paper); }
 }
