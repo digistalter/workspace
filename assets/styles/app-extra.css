@@ -741,7 +741,7 @@ a.prow.go { text-decoration: none; color: inherit; }
 .trw.on { background: var(--accent-soft); } .trw.on::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); }
 .trw .cb { width: 20px; height: 20px; border-radius: 6px; } .trw .cb.round { border-radius: 50%; } .trw .cb .ic svg { width: 12px; height: 12px; }
 .trw .w { flex: 1; min-width: 0; }
-.trw .w b { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trw .w b { display: block; font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .trw .w small { display: block; font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .trw .w small.latetxt { color: var(--danger); font-weight: 500; }
 .trw.done .w b { color: var(--muted); text-decoration: line-through; }
@@ -750,9 +750,9 @@ a.prow.go { text-decoration: none; color: inherit; }
 
 /* Geöffnete Aufgabe: links Inhalt, rechts schmale Leiste */
 .tdet { background: var(--paper); }
-.tdgrid { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 240px; grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: "title props" "body props" "body log"; min-height: 100%; }
-.tdgrid::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 240px; background: var(--surface); border-left: 1px solid var(--line-soft); }
-.tdgrid > * { position: relative; z-index: 1; }
+.tdgrid { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr) 240px; grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: "title props" "body props" "body log"; min-height: 100%; }
+.tdgrid::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 240px; background: var(--surface); border-left: 1px solid var(--line-soft); z-index: -1; }
+.tdgrid > * { position: relative; }
 .tdtitle { grid-area: title; display: flex; align-items: flex-start; gap: 14px; padding: 22px 20px 0 28px; }
 .tdtitle .cb { margin-top: 5px; } .tdtitle .cb.round { border-radius: 50%; }
 .tdt { flex: 1; min-width: 0; border: 0; outline: 0; resize: none; background: none; padding: 0; font: inherit; font-size: 22px; font-weight: 700; line-height: 1.35; color: var(--ink); overflow: hidden; }
@@ -853,3 +853,11 @@ a.prow.go { text-decoration: none; color: inherit; }
 }
 .rtool .rtt { display: none; } @media (max-width: 760px) { .rtool .rtt { display: inline; } }
 .tdesc::placeholder { color: var(--muted); }
+.trw .w b .tnew { display: inline-block; vertical-align: 2px; margin-right: 7px; }
+.trw .unpl { display: none; color: var(--warn); font-weight: 500; }
+@media (max-width: 760px) { .trw .ttag.warn { display: none; } .trw .unpl { display: inline; } }
+.tstep textarea.tsin { resize: none; overflow: hidden; line-height: 1.45; display: block; }
+.tstep:has(textarea.tsin) { align-items: flex-start; } .tstep:has(textarea.tsin) > .cb { margin-top: 12px; } .tstep:has(textarea.tsin) > .swhen { margin-top: 12px; } .tstep:has(textarea.tsin) > .twho2, .tstep:has(textarea.tsin) > .tsx, .tstep:has(textarea.tsin) > .pvw { margin-top: 7px; }
+.tstep textarea.tsin { padding: 10px 0; }
+.nchip { flex: none; } .nchip.ntask { flex: 0 1 auto; min-width: 0; } .nchip.ntask .nct { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.nchip.ntask .ic { flex: none; }

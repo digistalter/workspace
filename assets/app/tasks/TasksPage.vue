@@ -127,7 +127,7 @@ const sub = (t: Task) => {
             <button type="button" class="cb" :class="{ on: t.done, round: t.mode === 'routine' }" :title="t.done ? 'Wieder öffnen' : 'Erledigt'" :disabled="!mayCheck(t, 'all')" @click.stop="toggle(t)"><Icon name="check" /></button>
             <div class="w">
               <b><i v-if="t.unseen" class="tnew" :class="t.unseen.k"></i>{{ t.title }}</b>
-              <small :class="{ latetxt: t.late }">{{ sub(t) }}</small>
+              <small :class="{ latetxt: t.late }">{{ sub(t) }}<span v-if="unplanned(t)" class="unpl"> · nicht eingeplant</span></small>
             </div>
             <span v-if="unplanned(t)" class="ttag warn">nicht eingeplant</span>
             <i v-if="showAssignee(t)" class="tav" :style="avStyle(member(t.assignee))" :title="member(t.assignee)?.first">{{ member(t.assignee)?.name[0] }}</i>

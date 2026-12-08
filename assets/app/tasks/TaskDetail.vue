@@ -1,7 +1,7 @@
 <!-- Geöffnete Aufgabe: links Titel, Schritte, Beschreibung und Notizen; rechts Fällig, Zuständig, Eingeplant und Verlauf.
      task = null: neue Aufgabe, angelegt beim ersten Titel. Änderungen werden sofort gespeichert. -->
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import Icon from '../components/Icon.vue'
 import IconButton from '../components/IconButton.vue'
@@ -37,7 +37,10 @@ async function saveTitle() {
   if (v !== t.value.title) await patch({ title: v })
 }
 function fit() { const el = titleEl.value; if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px' } }
-onMounted(() => { nextTick(fit); if (!t.value) nextTick(() => titleEl.value?.focus()) })
+function fitEl(el: HTMLTextAreaElement) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px' }
+function fitSteps() { document.querySelectorAll<HTMLTextAreaElement>('.tdet textarea.tsin').forEach(fitEl) }
+watch(() => t.value?.items.map((x) => x.t).join('\n'), () => nextTick(fitSteps))
+onMounted(() => { nextTick(fit); nextTick(fitSteps); if (!t.value) nextTick(() => titleEl.value?.focus()) })
 
 async function patch(body: Record<string, unknown>) {
   if (!t.value) return
@@ -91,7 +94,7 @@ const allNotes = ref<NoteHit[]>([])
 const nqEl = ref<HTMLInputElement>()
 async function startPick() {
   picking.value = true; nq.value = ''
-  nextTick(() => nqEl.value?.focus())
+  nextTick(() => { nqEl.value?.focus({ preventScroll: true }); nqEl.value?.closest('.npick')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) })
   try { allNotes.value = await api<NoteHit[]>('GET', '/api/notes') } catch { allNotes.value = [] }
 }
 const hits = computed(() => {
@@ -224,7 +227,7 @@ async function remove() {
         <template v-if="t">
           <div v-for="(x, i) in t.items" :key="i + x.t" class="tstep" :class="{ done: x.done }">
             <button type="button" class="cb" :class="{ on: x.done, round: t.mode === 'routine' }" :disabled="!mayCheck(t, i)" @click="toggleStep(i)"><Icon name="check" /></button>
-            <input v-if="canEdit" class="tsin" :value="x.t" maxlength="200" @keydown.enter="($event.target as HTMLInputElement).blur()" @change="renameStep(i, $event)">
+            <textarea v-if="canEdit" class="tsin" rows="1" :value="x.t" maxlength="200" @keydown.enter.prevent="($event.target as HTMLTextAreaElement).blur()" @input="fitEl($event.target as HTMLTextAreaElement)" @change="renameStep(i, $event)"></textarea>
             <span v-else class="tsin">{{ x.t }}</span>
             <span v-if="!x.done && stepWhen(i)" class="swhen"><Icon name="cal" />{{ stepWhen(i) }}</span>
             <span v-if="t.mode !== 'routine'" class="pvw" @click.stop>

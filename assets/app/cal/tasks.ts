@@ -87,7 +87,8 @@ export async function freeSlot(): Promise<Date | null> {
   for (let i = 0; i < 21 * 24 * 4; i++) {
     const s = new Date(slot.getTime() + i * 15 * 60000), e = new Date(s.getTime() + 3600000)
     const wd = (s.getDay() + 6) % 7
-    if (!work.includes(wd) || s.getHours() < 8 || e.getHours() > 18 || (e.getHours() === 18 && e.getMinutes() > 0)) continue
+    const sm = s.getHours() * 60 + s.getMinutes()
+    if (!work.includes(wd) || sm < 8 * 60 || sm + 60 > 18 * 60) continue
     if (busy.some((b) => b.start < local(e) && b.end > local(s))) continue
     return s
   }
