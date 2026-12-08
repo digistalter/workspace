@@ -1,0 +1,271 @@
+<!-- Geöffnete Aufgabe: links Titel, Schritte, Beschreibung und Notizen; rechts Fällig, Zuständig, Eingeplant und Verlauf.
+     task = null: neue Aufgabe, angelegt beim ersten Titel. Änderungen werden sofort gespeichert. -->
+<script setup lang="ts">
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import Icon from '../components/Icon.vue'
+import IconButton from '../components/IconButton.vue'
+import AppDialog from '../components/AppDialog.vue'
+import { api, avStyle, state, toast } from '../api'
+import { cal, member, parse, WD, ymd } from '../cal/store'
+import { spot } from '../search'
+import { checkTask, dropTask, freeSlot, loadTasks, mayCheck, putTask, short, when, type Task, type TaskLog } from '../cal/tasks'
+
+const props = defineProps<{ task: Task | null; back: string; assignee: number }>()
+const emit = defineEmits<{ close: []; created: [id: number] }>()
+const router = useRouter()
+const t = computed(() => props.task)
+
+// ---- Titel (neu: anlegen beim ersten Enter oder Verlassen des Felds) ----
+const title = ref(props.task?.title ?? '')
+const titleEl = ref<HTMLTextAreaElement>()
+const canSchedule = computed(() => !t.value || t.value.canSchedule)
+const canEdit = computed(() => !t.value || t.value.canEdit)
+let creating = false
+async function saveTitle() {
+  const v = title.value.trim()
+  if (!t.value) {
+    if (!v || creating) return
+    creating = true
+    try {
+      const r = await api<Task>('POST', '/api/tasks', { title: v, mode: 'open', assignee: props.assignee })
+      putTask(r); emit('created', r.id)
+    } catch (e) { toast((e as Error).message) } finally { creating = false }
+    return
+  }
+  if (!v) { title.value = t.value.title; return }
+  if (v !== t.value.title) await patch({ title: v })
+}
+function fit() { const el = titleEl.value; if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px' } }
+onMounted(() => { nextTick(fit); if (!t.value) nextTick(() => titleEl.value?.focus()) })
+
+async function patch(body: Record<string, unknown>) {
+  if (!t.value) return
+  try { putTask(await api<Task>('PATCH', `/api/tasks/${t.value.id}`, body)) } catch (e) { toast((e as Error).message) }
+}
+
+// ---- Schritte ----
+const newStep = ref('')
+const items = () => t.value!.items.map((x) => ({ t: x.t, who: x.who }))
+async function addStep() {
+  const v = newStep.value.trim()
+  if (!v || !t.value) return
+  newStep.value = ''
+  await patch({ items: [...items(), { t: v, who: null }] })
+}
+async function renameStep(i: number, ev: Event) {
+  const v = (ev.target as HTMLInputElement).value.trim()
+  const list = items()
+  if (v === list[i].t) return
+  if (!v) list.splice(i, 1); else list[i].t = v
+  await patch({ items: list })
+}
+async function removeStep(i: number) { const list = items(); list.splice(i, 1); await patch({ items: list }) }
+async function setWho(i: number, id: number) { const list = items(); list[i].who = id === t.value!.assignee ? null : id; menu.value = null; await patch({ items: list }) }
+const doneN = computed(() => t.value?.items.filter((x) => x.done).length ?? 0)
+/** Wann ein Schritt eingeplant ist: erster Block, der ihn enthält */
+function stepWhen(i: number): string {
+  const b = t.value?.blocks.find((x) => x.items === null || x.items.includes(i))
+  return b && !b.repeat ? short(b.start) + (b.allDay ? '' : ' ' + b.start.slice(11)) : ''
+}
+async function toggleStep(i: number) { if (t.value) await checkTask(t.value, i) }
+async function toggleAll() {
+  if (!t.value) return
+  const was = t.value.done
+  const r = await checkTask(t.value, 'all')
+  if (r && r.mode !== 'routine') toast(was ? 'Wieder offen' : 'Erledigt', async () => { await checkTask(r, 'all') })
+}
+
+// ---- Beschreibung ----
+const desc = ref(props.task?.note ?? '')
+const descEl = ref<HTMLTextAreaElement>()
+function fitDesc() { const el = descEl.value; if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px' } }
+onMounted(() => nextTick(fitDesc))
+async function saveDesc() { if (t.value && desc.value !== t.value.note) await patch({ note: desc.value }) }
+
+// ---- Notizen ----
+interface NoteHit { id: number; title: string; updatedAt: string }
+const picking = ref(false)
+const nq = ref('')
+const allNotes = ref<NoteHit[]>([])
+const nqEl = ref<HTMLInputElement>()
+async function startPick() {
+  picking.value = true; nq.value = ''
+  nextTick(() => nqEl.value?.focus())
+  try { allNotes.value = await api<NoteHit[]>('GET', '/api/notes') } catch { allNotes.value = [] }
+}
+const hits = computed(() => {
+  const have = new Set(t.value?.notes.map((n) => n.id))
+  const s = nq.value.trim().toLowerCase()
+  return allNotes.value.filter((n) => !have.has(n.id) && (!s || (n.title || '').toLowerCase().includes(s))).slice(0, 5)
+})
+const hi = ref(0)
+async function attach(body: { note?: number; title?: string }) {
+  if (!t.value) return
+  try { putTask(await api<Task>('POST', `/api/tasks/${t.value.id}/notes`, body)); picking.value = false } catch (e) { toast((e as Error).message) }
+}
+function pickKey(ev: KeyboardEvent) {
+  const n = hits.value.length + (nq.value.trim() ? 1 : 0)
+  if (ev.key === 'ArrowDown') { hi.value = (hi.value + 1) % Math.max(n, 1); ev.preventDefault() }
+  else if (ev.key === 'ArrowUp') { hi.value = (hi.value - 1 + n) % Math.max(n, 1); ev.preventDefault() }
+  else if (ev.key === 'Escape') picking.value = false
+  else if (ev.key === 'Enter') { ev.preventDefault(); if (hi.value < hits.value.length) attach({ note: hits.value[hi.value].id }); else if (nq.value.trim()) attach({ title: nq.value.trim() }) }
+}
+async function detach(id: number) { if (t.value) try { putTask(await api<Task>('DELETE', `/api/tasks/${t.value.id}/notes/${id}`)) } catch (e) { toast((e as Error).message) } }
+function openNote(id: number) { spot.note = id; router.push('/notizen') }
+const dmy = (s: string) => { const d = parse(s); return `${d.getDate()}.${d.getMonth() + 1}.` }
+
+// ---- Fällig, Zuständig ----
+const menu = ref<null | 'due' | 'who' | 'more' | number>(null)
+function closeMenus() { menu.value = null }
+onMounted(() => document.addEventListener('click', closeMenus))
+onUnmounted(() => document.removeEventListener('click', closeMenus))
+const people = computed(() => [...cal.members].sort((a, b) => Number(b.id === state.me.id) - Number(a.id === state.me.id)))
+async function setDue(ev: Event) { const v = (ev.target as HTMLInputElement).value; if (v) { menu.value = null; await patch({ mode: 'due', due: v }) } }
+async function setOpen() { menu.value = null; await patch({ mode: 'open' }) }
+async function setRoutine(r: 'daily' | 'weekly' | 'monthly') { menu.value = null; await patch({ mode: 'routine', rhythm: r, rday: r === 'weekly' ? (new Date().getDay() + 6) % 7 : r === 'monthly' ? new Date().getDate() : null }) }
+async function setAssignee(id: number) { menu.value = null; await patch({ assignee: id }) }
+const dueLabel = computed(() => (!t.value ? 'Ohne Datum' : t.value.mode === 'open' ? 'Ohne Datum' : t.value.mode === 'routine' ? when(t.value) : short(t.value.due!)))
+
+// ---- Eingeplant ----
+const mineToDo = computed(() => !!t.value && t.value.mode !== 'routine' && !t.value.done && (t.value.assignee === state.me.id || t.value.items.some((x) => x.who === state.me.id)))
+const slot = ref<Date | null>(null)
+onMounted(async () => { if (mineToDo.value) slot.value = await freeSlot() })
+const slotText = computed(() => (slot.value ? `${WD[(slot.value.getDay() + 6) % 7]} ${String(slot.value.getHours()).padStart(2, '0')}:${String(slot.value.getMinutes()).padStart(2, '0')}` : ''))
+async function plan() { if (t.value && slot.value) { await dropTask(t.value.id, slot.value); slot.value = await freeSlot() } }
+function showBlock(start: string) { cal.anchor = parse(start.slice(0, 10)); cal.view = 'week'; router.push('/kalender') }
+const blockLabel = (b: Task['blocks'][number]) => `${short(b.start)}${b.allDay ? ' · ganztags' : ' · ' + b.start.slice(11) + '–' + b.end.slice(11)}`
+const blockSteps = (b: Task['blocks'][number]) => (b.items === null ? '' : b.items.map((i) => t.value?.items[i]?.t).filter(Boolean).join(', '))
+
+// ---- Verlauf ----
+const who = (id: number | null | undefined) => (id === state.me.id ? 'dich' : member(id ?? 0)?.first ?? 'jemanden')
+function logText(e: TaskLog): string {
+  switch (e.k) {
+    case 'new': return e.to && e.to !== e.by ? `an ${who(e.to)} vergeben` : 'angelegt'
+    case 'assign': return `an ${who(e.to)} vergeben`
+    case 'step': return `„${e.t}“ erledigt`
+    case 'done': return 'erledigt'
+    case 'reopen': return 'wieder geöffnet'
+    case 'plan': return 'Zeit eingeplant'
+    case 'note': return 'Notiz angehängt'
+  }
+}
+function logWhen(at: string): string {
+  const d = new Date(at), today = ymd(new Date()), day = ymd(d)
+  const y = new Date(); y.setDate(y.getDate() - 1)
+  return day === today ? 'heute' : day === ymd(y) ? 'gestern' : `${d.getDate()}.${d.getMonth() + 1}.`
+}
+
+// ---- Löschen ----
+const del = ref(false)
+async function remove() {
+  if (!t.value) return
+  await api('DELETE', `/api/tasks/${t.value.id}`)
+  toast('Aufgabe gelöscht'); del.value = false
+  emit('close'); await loadTasks()
+}
+</script>
+
+<template>
+  <div class="cdetail tdet">
+    <div class="rtool"><IconButton class="cback" icon="back" title="Zurück" @click="emit('close')" /><span class="rtt">{{ back }}</span><span style="flex:1"></span></div>
+    <div class="tdgrid">
+      <div class="tdtitle">
+        <button type="button" class="cb" :class="{ on: t?.done, round: t?.mode === 'routine' }" :disabled="!t || !mayCheck(t, 'all')" :title="t?.done ? 'Wieder öffnen' : 'Erledigt'" @click="toggleAll"><Icon name="check" /></button>
+        <textarea ref="titleEl" v-model="title" class="tdt" rows="1" maxlength="200" placeholder="Titel" :readonly="!canSchedule" @input="fit" @keydown.enter.prevent="($event.target as HTMLTextAreaElement).blur()" @blur="saveTitle"></textarea>
+        <span v-if="t" class="tdmore" @click.stop>
+          <IconButton icon="dots" title="Mehr" @click="menu = menu === 'more' ? null : 'more'" />
+          <div v-if="menu === 'more'" class="menu" style="right:0;top:38px;min-width:200px">
+            <button type="button" :disabled="!t.canDelete" class="danger" @click="menu = null; del = true"><Icon name="trash" /> Löschen …</button>
+          </div>
+        </span>
+      </div>
+
+      <aside class="tdprops">
+        <div class="pg">
+          <div class="pl">{{ t?.mode === 'routine' ? 'Routine' : 'Fällig' }}</div>
+          <span class="pvw" @click.stop>
+            <button type="button" class="pv" :class="{ muted: !t || t.mode === 'open', late: t?.late }" :disabled="!t || !canSchedule" @click="menu = menu === 'due' ? null : 'due'"><Icon :name="t?.mode === 'routine' ? 'repeat' : 'flag'" />{{ dueLabel }}</button>
+            <div v-if="menu === 'due'" class="menu tdmenu">
+              <div class="tdd"><input class="inp" type="date" :value="t?.due ?? ''" @change="setDue"></div>
+              <button type="button" @click="setOpen"><Icon name="inbox" /> Ohne Datum</button>
+              <hr>
+              <button type="button" @click="setRoutine('daily')"><Icon name="repeat" /> Jeden Arbeitstag</button>
+              <button type="button" @click="setRoutine('weekly')"><Icon name="repeat" /> Jede Woche</button>
+              <button type="button" @click="setRoutine('monthly')"><Icon name="repeat" /> Jeden Monat</button>
+            </div>
+          </span>
+        </div>
+        <div class="pg">
+          <div class="pl">Zuständig</div>
+          <span class="pvw" @click.stop>
+            <button type="button" class="pv" :disabled="!t || !canSchedule || t.mode === 'routine'" @click="menu = menu === 'who' ? null : 'who'"><i class="tav" :style="avStyle(member(t?.assignee ?? assignee))">{{ member(t?.assignee ?? assignee)?.name[0] }}</i>{{ (t?.assignee ?? assignee) === state.me.id ? member(state.me.id)?.first + ' (du)' : member(t?.assignee ?? assignee)?.first }}</button>
+            <div v-if="menu === 'who'" class="menu tdmenu">
+              <button v-for="m in people" :key="m.id" type="button" :class="{ on: m.id === t?.assignee }" @click="setAssignee(m.id)"><i class="tav" :style="avStyle(m)">{{ m.name[0] }}</i>{{ m.id === state.me.id ? m.first + ' (du)' : m.name }}</button>
+            </div>
+          </span>
+        </div>
+        <div v-if="t && t.owner !== state.me.id" class="pg">
+          <div class="pl">Von</div>
+          <div class="pv ro"><i class="tav" :style="avStyle(member(t.owner))">{{ member(t.owner)?.name[0] }}</i>{{ member(t.owner)?.first }}</div>
+        </div>
+        <div v-if="t && t.mode !== 'routine' && (t.blocks.length || mineToDo)" class="pg">
+          <div class="pl">Eingeplant</div>
+          <div class="pblocks">
+            <button v-for="b in t.blocks" :key="b.id" type="button" class="blkc" @click="showBlock(b.start)"><span class="bl"></span><span class="w"><b>{{ b.repeat ? 'Serie' : blockLabel(b) }}</b><small v-if="blockSteps(b)">{{ blockSteps(b) }}</small></span></button>
+            <div v-if="mineToDo && slot" class="freec"><Icon name="clock" /><span>Frei: {{ slotText }}</span><button type="button" class="btn" @click="plan">Einplanen</button></div>
+          </div>
+        </div>
+      </aside>
+
+      <div class="tdbody">
+        <div class="sect">Schritte <span v-if="t?.items.length" class="r">{{ doneN }}/{{ t.items.length }}</span></div>
+        <div v-if="t?.items.length" class="tdbar"><i :style="{ width: Math.round((doneN / t.items.length) * 100) + '%' }"></i></div>
+        <template v-if="t">
+          <div v-for="(x, i) in t.items" :key="i + x.t" class="tstep" :class="{ done: x.done }">
+            <button type="button" class="cb" :class="{ on: x.done, round: t.mode === 'routine' }" :disabled="!mayCheck(t, i)" @click="toggleStep(i)"><Icon name="check" /></button>
+            <input v-if="canEdit" class="tsin" :value="x.t" maxlength="200" @keydown.enter="($event.target as HTMLInputElement).blur()" @change="renameStep(i, $event)">
+            <span v-else class="tsin">{{ x.t }}</span>
+            <span v-if="!x.done && stepWhen(i)" class="swhen"><Icon name="cal" />{{ stepWhen(i) }}</span>
+            <span v-if="t.mode !== 'routine'" class="pvw" @click.stop>
+              <button type="button" class="twho2" :class="{ set: !!x.who }" :disabled="!canEdit" :title="x.who ? member(x.who)?.first : 'Person'" @click="menu = menu === i ? null : i">
+                <i v-if="x.who" class="tav" :style="avStyle(member(x.who))">{{ member(x.who)?.name[0] }}</i><Icon v-else name="user" />
+              </button>
+              <div v-if="menu === i" class="menu tdmenu" style="right:0;left:auto">
+                <button v-for="m in people" :key="m.id" type="button" :class="{ on: (x.who ?? t.assignee) === m.id }" @click="setWho(i, m.id)"><i class="tav" :style="avStyle(m)">{{ m.name[0] }}</i>{{ m.id === state.me.id ? m.first + ' (du)' : m.name }}</button>
+              </div>
+            </span>
+            <button v-if="canEdit" type="button" class="tsx" title="Entfernen" @click="removeStep(i)"><Icon name="x" /></button>
+          </div>
+        </template>
+        <div v-if="canEdit" class="tstep add" :class="{ off: !t }"><Icon name="plus" /><input v-model="newStep" class="tsin" placeholder="Schritt hinzufügen" :disabled="!t" @keydown.enter="addStep" @blur="addStep"></div>
+
+        <div class="sect">Beschreibung</div>
+        <textarea ref="descEl" v-model="desc" class="tdesc" rows="1" :placeholder="canEdit && t ? 'Text hinzufügen' : ''" :readonly="!canEdit || !t" @input="fitDesc" @blur="saveDesc"></textarea>
+
+        <template v-if="t">
+          <div class="sect">Notizen <span v-if="t.notes.length" class="r">{{ t.notes.length }}</span></div>
+          <div v-for="n in t.notes" :key="n.id" class="lnote" :class="{ priv: !n.visible }" @click="n.visible && openNote(n.id)">
+            <span class="nic"><Icon :name="n.visible ? 'note' : 'lock'" /></span>
+            <span class="w"><b>{{ n.visible ? n.title || 'Ohne Titel' : 'Private Notiz' }}</b><small v-if="n.updatedAt">{{ dmy(n.updatedAt) }}</small></span>
+            <button v-if="canEdit" type="button" class="tsx" title="Lösen" @click.stop="detach(n.id)"><Icon name="x" /></button>
+          </div>
+          <div v-if="picking" class="npick">
+            <div class="ps"><Icon name="search" /><input ref="nqEl" v-model="nq" placeholder="Notiz suchen" @input="hi = 0" @keydown="pickKey" @blur="nq.trim() || hits.length ? null : (picking = false)"></div>
+            <button v-for="(n, k) in hits" :key="n.id" type="button" class="po" :class="{ on: k === hi }" @mousedown.prevent="attach({ note: n.id })" @mouseenter="hi = k"><span class="nic"><Icon name="note" /></span><span class="n">{{ n.title || 'Ohne Titel' }}</span><small>{{ dmy(n.updatedAt.slice(0, 10)) }}</small></button>
+            <button v-if="nq.trim()" type="button" class="po pnew" :class="{ on: hi === hits.length }" @mousedown.prevent="attach({ title: nq.trim() })" @mouseenter="hi = hits.length"><Icon name="plus" /><span class="n">„{{ nq.trim() }}“ als neue Notiz</span></button>
+          </div>
+          <button v-else-if="canEdit" type="button" class="addl" @click="startPick"><Icon name="link" />Notiz anhängen</button>
+        </template>
+      </div>
+
+      <div v-if="t && t.log.length" class="tdlog">
+        <div class="pl">Verlauf</div>
+        <p v-for="(e, k) in t.log.slice(0, 8)" :key="k"><i class="tav" :style="avStyle(member(e.by ?? 0))">{{ member(e.by ?? 0)?.name[0] }}</i><span>{{ logText(e) }} · {{ logWhen(e.at) }}</span></p>
+      </div>
+    </div>
+  </div>
+  <AppDialog v-if="del && t" :title="`„${t.title}“ löschen?`" confirm danger action="Löschen" @close="del = false" @act="remove">
+    <p style="margin:0">Die Aufgabe und ihre Arbeitsblöcke im Kalender werden gelöscht.</p>
+  </AppDialog>
+</template>

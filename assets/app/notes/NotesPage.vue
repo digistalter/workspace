@@ -214,6 +214,7 @@ async function remove() {
         <IconButton class="nback" icon="back" title="Zurück" @click="leave" />
         <span class="nsaved" :class="{ busy: saving || dirty }"><template v-if="saving || dirty">Speichert …</template><template v-else><Icon name="check" />Gespeichert</template></span>
         <span class="nfill"></span>
+        <RouterLink v-for="tk in cur.tasks ?? []" :key="tk.id" :to="'/aufgaben?id=' + tk.id" class="nchip ntask" :title="'Gehört zu „' + tk.title + '“'"><Icon name="tasks" />{{ tk.title }}</RouterLink>
         <button v-if="chip" type="button" class="nchip" :class="{ ro: !cur.mine }" :title="cur.mine ? 'Teilen' : ''" @click="cur.mine && openShare()">
           <span v-if="chip.faces.length" class="nfaces"><i v-for="p in chip.faces" :key="p.id" :style="avStyle(p)">{{ p.name[0] }}</i></span><Icon v-else name="lock" />{{ chip.label }}
         </button>

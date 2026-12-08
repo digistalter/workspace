@@ -7,6 +7,7 @@ namespace App\Controller\Api;
 use App\Entity\Member;
 use App\Entity\Note;
 use App\Entity\NoteShare;
+use App\Entity\Task;
 use App\Notes\NoteContent;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -59,7 +60,11 @@ final class NoteController extends ApiBase
         $me = $this->me();
         $n = $this->note($id, $me);
 
-        return new JsonResponse($this->noteJson($n, $me, $this->sharesOf([$n])[$n->getId()] ?? [], true));
+        // Aufgaben, an denen die Notiz hängt (nur solche, an denen ich beteiligt bin)
+        $tasks = $this->em->createQueryBuilder()->select('t')->from(Task::class, 't')->join('t.notes', 'n')->where('n = :n')->setParameter('n', $n)->getQuery()->getResult();
+        $tasks = array_values(array_map(static fn (Task $t) => ['id' => $t->getId(), 'title' => $t->getTitle()], array_filter($tasks, static fn (Task $t) => $t->involves($me))));
+
+        return new JsonResponse($this->noteJson($n, $me, $this->sharesOf([$n])[$n->getId()] ?? [], true) + ['tasks' => $tasks]);
     }
 
     #[Route('', methods: ['POST'])]

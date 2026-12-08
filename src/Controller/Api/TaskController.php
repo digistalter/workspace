@@ -7,6 +7,8 @@ namespace App\Controller\Api;
 use App\Calendar\TaskView;
 use App\Entity\Event;
 use App\Entity\Member;
+use App\Entity\Note;
+use App\Entity\NoteShare;
 use App\Entity\Task;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -120,6 +122,62 @@ final class TaskController extends ApiBase
         }
 
         return new JsonResponse(['ok' => true]);
+    }
+
+    /**
+     * Notiz anhängen: vorhandene (note = ID) oder neue mit Titel (title). Eine neue Notiz wird mit allen Beteiligten geteilt.
+     */
+    #[Route('/{id}/notes', methods: ['POST'], requirements: ['id' => '\d+'])]
+    public function attach(int $id, Request $r): JsonResponse
+    {
+        $t = $this->task($id, true);
+        $me = $this->me();
+        $b = $this->body($r);
+        if (isset($b['note'])) {
+            $n = $this->em->find(Note::class, (int) $b['note']);
+            $ok = $n instanceof Note && ($n->getOwner() === $me || $n->isSharedAll() || null !== $this->em->getRepository(NoteShare::class)->findOneBy(['note' => $n, 'member' => $me]));
+            if (!$ok) {
+                throw $this->createNotFoundException();
+            }
+        } else {
+            $title = trim((string) ($b['title'] ?? ''));
+            if ('' === $title) {
+                return $this->fail('Gib der Notiz einen Titel.');
+            }
+            $n = new Note($me);
+            $n->change($me, $title, '');
+            $n->release($me);
+            $this->em->persist($n);
+            $others = [$t->getOwner(), $t->getAssignee()];
+            foreach (array_filter(array_column($t->getItems(), 'who')) as $who) {
+                $others[] = $this->em->find(Member::class, $who);
+            }
+            $seen = [];
+            foreach ($others as $m) {
+                if ($m instanceof Member && $m !== $me && !isset($seen[$m->getId()])) {
+                    $seen[$m->getId()] = true;
+                    $this->em->persist(new NoteShare($n, $m));
+                }
+            }
+        }
+        $t->attach($n, $me);
+        $this->em->flush();
+
+        return new JsonResponse($this->one($t));
+    }
+
+    #[Route('/{id}/notes/{note}', methods: ['DELETE'], requirements: ['id' => '\d+', 'note' => '\d+'])]
+    public function detach(int $id, int $note): JsonResponse
+    {
+        $t = $this->task($id, true);
+        foreach ($t->getNotes() as $n) {
+            if ($n->getId() === $note) {
+                $t->detach($n);
+            }
+        }
+        $this->em->flush();
+
+        return new JsonResponse($this->one($t));
     }
 
     /** @param array<string, mixed> $b */

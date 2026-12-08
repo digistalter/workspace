@@ -13,9 +13,7 @@ import { bk, kindOf, leftText, loadLinks, newLink, startText } from './bookings'
 import EventDialog from './EventDialog.vue'
 import EventPopover from './EventPopover.vue'
 import MonthView from './MonthView.vue'
-import TaskDialog from './TaskDialog.vue'
 import TaskList from './TaskList.vue'
-import { newTask, tk } from './tasks'
 import WeekView from './WeekView.vue'
 import { addDays, agendaStart, ARTEN, cal, dez, load, MONTHS, parse, saveVis, startOfWeek, ymd } from './store'
 
@@ -40,9 +38,7 @@ function step(n: number) {
   cal.anchor = a
 }
 const title = computed(() => {
-  if (cal.narrow && cal.view === 'tasks') return 'Aufgaben'
   if (cal.narrow) { const d = cal.agendaTop ? parse(cal.agendaTop) : agendaStart(); return MONTHS[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? ' ' + d.getFullYear() : '') }
-  if (cal.view === 'tasks') return 'Aufgaben'
   if (cal.view === 'month') return `${MONTHS[cal.anchor.getMonth()]} ${cal.anchor.getFullYear()}`
   const s = startOfWeek(cal.anchor), e = addDays(s, 6)
   return s.getMonth() === e.getMonth() ? `${s.getDate()}.–${e.getDate()}. ${MONTHS[e.getMonth()]} ${e.getFullYear()}` : `${s.getDate()}. ${MONTHS[s.getMonth()]} – ${e.getDate()}. ${MONTHS[e.getMonth()]} ${e.getFullYear()}`
@@ -67,10 +63,8 @@ function laterNotify() { pref.set('ws.notify.later', '1'); askNotify.value = fal
 // Seitenleiste: Kalender (kleiner Monat, Arten, Personen) oder Aufgaben zum Einplanen
 const sideMode = ref<'cal' | 'tasks'>(pref.get('ws.cal.side') === 'tasks' ? 'tasks' : 'cal')
 function setSide(m: 'cal' | 'tasks') { sideMode.value = m; pref.set('ws.cal.side', m) }
-const showTasks = computed(() => cal.view === 'tasks')
 function fab() {
-  if (showTasks.value) newTask()
-  else cal.edit = { isNew: true, kind: 'event', title: '', start: ymd(new Date()) + 'T09:00', end: ymd(new Date()) + 'T10:00' }
+  cal.edit = { isNew: true, kind: 'event', title: '', start: ymd(new Date()) + 'T09:00', end: ymd(new Date()) + 'T10:00' }
 }
 
 function toggle(k: string) { cal.vis[k] = cal.vis[k] === false; saveVis() }
@@ -108,28 +102,24 @@ onMounted(async () => { try { const r = await api<{ refreshed: number }>('POST',
 <template>
   <div class="hb">
     <IconButton class="sidetoggle" icon="burger" title="Seitenleiste" @click="sideOpen = true" />
-    <template v-if="cal.view !== 'tasks'">
-      <template v-if="!narrow"><IconButton icon="prev" title="Zurück" @click="step(-1)" /><IconButton icon="next" title="Weiter" @click="step(1)" /></template>
-      <button v-if="!narrow" class="btn" type="button" @click="goToday">Heute</button>
-    </template>
+    <template v-if="!narrow"><IconButton icon="prev" title="Zurück" @click="step(-1)" /><IconButton icon="next" title="Weiter" @click="step(1)" /></template>
+    <button v-if="!narrow" class="btn" type="button" @click="goToday">Heute</button>
     <span class="t" style="margin-left:6px">{{ title }}</span>
     <span class="spacer"></span>
     <span v-if="!narrow" class="vseg">
       <button type="button" :class="{ on: cal.view === 'week' }" @click="cal.view = 'week'">Woche</button>
       <button type="button" :class="{ on: cal.view === 'month' }" @click="cal.view = 'month'">Monat</button>
-      <button type="button" :class="{ on: cal.view === 'tasks' }" @click="cal.view = 'tasks'">Aufgaben</button>
     </span>
-    <IconButton v-if="narrow" :icon="showTasks ? 'cal' : 'list'" :title="showTasks ? 'Kalender' : 'Aufgaben'" @click="cal.view = showTasks ? 'week' : 'tasks'" />
-    <IconButton v-if="narrow && !showTasks" icon="link" title="Terminlinks" @click="bk.list = true" />
+    <IconButton v-if="narrow" icon="link" title="Terminlinks" @click="bk.list = true" />
     <IconButton icon="search" title="Suchen (Strg+K)" @click="spot.open = true" />
-    <button v-if="narrow && !showTasks" class="ib todayib" type="button" title="Heute" aria-label="Heute" @click="goToday"><Icon name="cal" /><b>{{ new Date().getDate() }}</b></button>
+    <button v-if="narrow" class="ib todayib" type="button" title="Heute" aria-label="Heute" @click="goToday"><Icon name="cal" /><b>{{ new Date().getDate() }}</b></button>
     <slot name="user" />
   </div>
   <div class="content cal">
     <div v-if="sideOpen" class="drawerscrim calscrim" @click="sideOpen = false"></div>
-    <div class="side calside" :class="{ open: sideOpen, tside: sideMode === 'tasks' && !showTasks }">
-      <div v-if="!showTasks" class="sideseg"><span class="vseg"><button type="button" :class="{ on: sideMode === 'cal' }" @click="setSide('cal')">Kalender</button><button type="button" :class="{ on: sideMode === 'tasks' }" @click="setSide('tasks')">Aufgaben</button></span></div>
-      <TaskList v-if="sideMode === 'tasks' && !showTasks" compact />
+    <div class="side calside" :class="{ open: sideOpen, tside: sideMode === 'tasks' }">
+      <div class="sideseg"><span class="vseg"><button type="button" :class="{ on: sideMode === 'cal' }" @click="setSide('cal')">Kalender</button><button type="button" :class="{ on: sideMode === 'tasks' }" @click="setSide('tasks')">Aufgaben</button></span></div>
+      <TaskList v-if="sideMode === 'tasks'" />
       <template v-else>
       <div class="mini">
         <div class="mt"><IconButton icon="prev" title="Voriger Monat" @click="miniStep(-1)" /><span>{{ MONTHS[miniMonth.getMonth()] }} {{ miniMonth.getFullYear() }}</span><IconButton icon="next" title="Nächster Monat" @click="miniStep(1)" /></div>
@@ -162,17 +152,15 @@ onMounted(async () => { try { const r = await api<{ refreshed: number }>('POST',
       <div v-for="l in bk.booked" :key="l.id" class="crow bkrow" @click="openBooked(l.start)"><Icon name="check" /><span class="n">{{ l.title || 'Termin' }}<small>{{ l.guest }} · {{ startText(l) }}</small></span></div>
       </template>
     </div>
-    <TaskList v-if="showTasks" />
-    <AgendaView v-else-if="narrow" />
+    <AgendaView v-if="narrow" />
     <WeekView v-else-if="cal.view === 'week'" />
     <MonthView v-else />
   </div>
-  <button v-if="narrow" class="fab" type="button" :title="showTasks ? 'Neue Aufgabe' : 'Neuer Eintrag'" :aria-label="showTasks ? 'Neue Aufgabe' : 'Neuer Eintrag'" @click="fab"><Icon name="plus" /></button>
+  <button v-if="narrow" class="fab" type="button" title="Neuer Eintrag" aria-label="Neuer Eintrag" @click="fab"><Icon name="plus" /></button>
   <div v-if="askNotify" class="remind"><Icon name="bell" /><div class="w"><b>Erinnerungen als Meldung zeigen?</b></div>
     <div class="rbtns"><button type="button" class="btn" @click="laterNotify">Später</button><button type="button" class="btn sug" @click="allowNotify">Erlauben</button></div></div>
   <EventPopover v-if="cal.ev" :key="cal.ev.id + cal.ev.occ" />
   <EventDialog v-if="cal.edit" :key="String(cal.edit.id ?? 'neu')" />
-  <TaskDialog v-if="tk.edit" :key="String(tk.edit.id ?? 'neu')" />
   <BookingDialogs />
   <AppDialog v-if="sub && !sub.del" :title="sub.id ? 'Abo bearbeiten' : 'Kalender abonnieren'" :action="sub.id ? 'Speichern' : 'Abonnieren'" :busy="sub.busy" :disabled="!sub.id && !sub.url.trim()" @close="sub = null" @act="saveSub">
     <div v-if="sub.error" class="err">{{ sub.error }}</div>

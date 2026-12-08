@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
@@ -85,14 +87,60 @@ class Task
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $doneAt = null;
 
+    /** @var list<array{k: string, by: int|null, at: string, t?: string, to?: int}>|null Verlauf, neueste zuerst */
+    #[ORM\Column(type: Types::JSON, nullable: true)]
+    private ?array $log = null;
+
+    /** @var Collection<int, Note> angehängte Notizen */
+    #[ORM\ManyToMany(targetEntity: Note::class)]
+    #[ORM\JoinTable(name: 'task_notes')]
+    #[ORM\JoinColumn(onDelete: 'CASCADE')]
+    #[ORM\InverseJoinColumn(onDelete: 'CASCADE')]
+    private Collection $notes;
+
+    /** So viele Einträge bleiben im Verlauf */
+    private const LOG_MAX = 40;
+
     public function __construct(Member $owner, Member $assignee, string $title)
     {
         $this->owner = $owner;
         $this->assignee = $assignee;
         $this->setTitle($title);
         $this->createdAt = $this->touchedAt = new \DateTimeImmutable();
+        $this->notes = new ArrayCollection();
         $this->notify($assignee, 'new', $owner);
+        $this->addLog('new', $owner, '', $assignee);
     }
+
+    /** Eintrag im Verlauf: new (angelegt), assign (vergeben), step (Schritt erledigt), done, reopen, plan (eingeplant), note (Notiz angehängt) */
+    public function addLog(string $kind, ?Member $by, string $text = '', ?Member $to = null): void
+    {
+        $e = ['k' => $kind, 'by' => $by?->getId(), 'at' => (new \DateTimeImmutable())->format(DATE_ATOM)];
+        if ('' !== $text) {
+            $e['t'] = mb_substr($text, 0, 200);
+        }
+        if (null !== $to) {
+            $e['to'] = $to->getId();
+        }
+        $this->log = \array_slice([$e, ...($this->log ?? [])], 0, self::LOG_MAX);
+    }
+
+    /** @return list<array{k: string, by: int|null, at: string, t?: string, to?: int}> */
+    public function getLog(): array { return $this->log ?? []; }
+
+    /** @return list<Note> */
+    public function getNotes(): array { return array_values($this->notes->toArray()); }
+
+    public function attach(Note $n, Member $by): void
+    {
+        if (!$this->notes->contains($n)) {
+            $this->notes->add($n);
+            $this->addLog('note', $by, $n->getTitle());
+            $this->touch();
+        }
+    }
+
+    public function detach(Note $n): void { $this->notes->removeElement($n); }
 
     public function getId(): ?int { return $this->id; }
     public function getOwner(): Member { return $this->owner; }
@@ -103,6 +151,7 @@ class Task
             unset($this->news[(string) $this->assignee->getId()]);
             $this->assignee = $m;
             $this->notify($m, 'new', $by ?? $this->owner);
+            $this->addLog('assign', $by ?? $this->owner, '', $m);
         }
     }
 
@@ -262,6 +311,7 @@ class Task
 
             return;
         }
+        $stepWas = 'all' !== $index && isset($this->items[(int) $index]) ? $this->items[(int) $index]['done'] : null;
         if ([] === $this->items) {
             $this->done = $value ?? !$this->done;
         } elseif ('all' === $index) {
@@ -273,6 +323,13 @@ class Task
             $this->items[(int) $index]['done'] = $value ?? !$this->items[(int) $index]['done'];
         }
         $this->syncDone();
+        if (!$wasDone && $this->isDoneFor()) {
+            $this->addLog('done', $by);
+        } elseif ($wasDone && !$this->isDoneFor()) {
+            $this->addLog('reopen', $by);
+        } elseif (false === $stepWas && $this->items[(int) $index]['done']) {
+            $this->addLog('step', $by, $this->items[(int) $index]['t']);
+        }
         // Wer vergeben hat, erfährt, dass die Aufgabe fertig ist
         if (!$wasDone && $this->isDoneFor() && null !== $by && $by !== $this->owner) {
             $this->notify($this->owner, 'done', $by);

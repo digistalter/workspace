@@ -61,8 +61,13 @@ Team einladen, Farbe wählen, Postfächer einrichten
 - Gäste per E-Mail einladen, mit Antwort-Links und Kalenderdatei für Outlook, Gmail und Apple
 - **Terminlinks:** Kundinnen und Kunden buchen sich selbst einen freien Termin, per Video, Rückruf oder vor Ort
 - Urlaub mit Resturlaub, Homeoffice-Tage, Feiertage je Bundesland, Geburtstage
-- Aufgaben und Arbeitsblöcke, Vorlagen für wiederkehrende Abläufe
+- Aufgaben aus der Seitenleiste in die Woche ziehen und als Arbeitsblock einplanen
 - Fremde Kalender abonnieren (iCalendar-Links)
+
+**Aufgaben**
+- Eigener Bereich: Meine, Vergeben, Routinen, Erledigt und ein Blick aufs Team
+- Schritte, Beschreibung, angehängte Notizen und Verlauf je Aufgabe
+- Fällig, Zuständig und Einplanen direkt neben der Aufgabe, mit Vorschlag für die nächste freie Zeit
 
 **Kontakte und Notizen**
 - Private und gemeinsame Kontakte, automatisch aus Mails gesammelt

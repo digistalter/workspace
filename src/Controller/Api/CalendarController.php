@@ -447,6 +447,9 @@ final class CalendarController extends ApiBase
             if (!$t instanceof Task || ($t->getAssignee() !== $me && !\in_array($me->getId(), array_column($t->getItems(), 'who'), true))) {
                 return 'Diese Aufgabe kannst du nicht einplanen.';
             }
+            if ($new) {
+                $t->addLog('plan', $me, $ev->getStartsAt()->format($ev->isAllDay() ? 'Y-m-d' : 'Y-m-d\TH:i'));
+            }
             $ev->setTask($t);
         } elseif ($new && null === $ev->getTask()) {
             $t = new Task($me, $me, $ev->getTitle());

@@ -15,7 +15,7 @@ use Symfony\Component\Routing\Attribute\Route;
 final class AppController extends AbstractController
 {
     #[Route('/', name: 'app_home')]
-    #[Route('/{path}', name: 'app_spa', requirements: ['path' => '(mail|kalender|kontakte|notizen|einstellungen)(/.*)?'], priority: -10)]
+    #[Route('/{path}', name: 'app_spa', requirements: ['path' => '(mail|kalender|aufgaben|kontakte|notizen|einstellungen)(/.*)?'], priority: -10)]
     public function index(EntityManagerInterface $em): Response
     {
         /** @var Member $me */

@@ -51,7 +51,7 @@ export const dez = (n: number) => String(Math.round(n * 2) / 2).replace('.', ','
 // ---------- Zustand ----------
 const savedVis = JSON.parse(pref.get('ws.cal.vis') || '{}')
 export const cal = reactive({
-  view: (pref.get('ws.cal.view') as 'week' | 'month' | 'tasks') || 'week',
+  view: (pref.get('ws.cal.view') === 'month' ? 'month' : 'week') as 'week' | 'month',
   anchor: new Date(),
   from: '', to: '',
   members: [] as CalMember[],
@@ -86,7 +86,6 @@ export function range(): [Date, Date] {
     const s = startOfWeek(first)
     return [s, addDays(s, 42)]
   }
-  if (cal.view === 'tasks') { const s = startOfWeek(cal.anchor); return [addDays(s, -21), addDays(s, 42)] }
   const s = startOfWeek(cal.anchor)
   return [s, addDays(s, 7)]
 }

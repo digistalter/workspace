@@ -1,10 +1,11 @@
 <!-- Fälligkeiten und Routinen eines Tages im Kalender: Fähnchen je fälliger Aufgabe, Routinen als ein aufklappbarer Eintrag -->
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import Icon from '../components/Icon.vue'
 import { api, toast } from '../api'
 import { cal, load, routinesOn, type DueMark, type RoutineMark } from './store'
-import { openTask, tk, loadTasks } from './tasks'
+import { taskLink } from './tasks'
 
 const props = defineProps<{ day: string; part: 'due' | 'routines'; id?: number; style?: Record<string, string>; block?: boolean }>()
 const due = computed<DueMark[]>(() => (cal.vis.task === false ? [] : cal.todo.due.filter((x) => x.date === props.day && (props.id == null || x.id === props.id))))
@@ -17,11 +18,8 @@ const away = (ev: PointerEvent) => { if (!root.value?.contains(ev.target as Node
 watch(open, (o) => (o ? document.addEventListener('pointerdown', away, true) : document.removeEventListener('pointerdown', away, true)))
 onUnmounted(() => document.removeEventListener('pointerdown', away, true))
 
-async function show(id: number) {
-  if (!tk.loaded) await loadTasks()
-  const t = tk.list.find((x) => x.id === id)
-  if (t) openTask(t)
-}
+const router = useRouter()
+function show(id: number) { router.push(taskLink(id)) }
 async function check(r: RoutineMark, index: number | 'all') {
   try {
     await api('POST', `/api/tasks/${r.id}/check`, { index, day: props.day })

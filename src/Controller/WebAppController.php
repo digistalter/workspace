@@ -36,7 +36,7 @@ final class WebAppController extends AbstractController
             'categories' => ['productivity', 'business'],
             'launch_handler' => ['client_mode' => 'navigate-existing'],
             'icons' => $icons,
-            'shortcuts' => [$short('Kalender', '/kalender'), $short('E-Mail', '/mail'), $short('Kontakte', '/kontakte'), $short('Notizen', '/notizen')],
+            'shortcuts' => [$short('Kalender', '/kalender'), $short('Aufgaben', '/aufgaben'), $short('E-Mail', '/mail'), $short('Kontakte', '/kontakte'), $short('Notizen', '/notizen')],
         ], 200, ['Content-Type' => 'application/manifest+json']);
         $r->setPublic();
         $r->setMaxAge(300);

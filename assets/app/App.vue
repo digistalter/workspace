@@ -27,12 +27,13 @@ const route = useRoute()
 <template>
   <div class="app">
     <nav class="rail" aria-label="Bereiche">
-      <RouterLink to="/kalender" class="ib" :class="{ on: route.path.startsWith('/kalender') }" :title="news.tasks.length ? 'Kalender · Neues bei den Aufgaben' : 'Kalender'"><Icon name="cal" /><span>Kalender</span><i v-if="news.tasks.length" class="raildot"></i></RouterLink>
+      <RouterLink to="/kalender" class="ib" :class="{ on: route.path.startsWith('/kalender') }" title="Kalender"><Icon name="cal" /><span>Kalender</span></RouterLink>
+      <RouterLink to="/aufgaben" class="ib" :class="{ on: route.path.startsWith('/aufgaben') }" :title="news.tasks.length ? 'Aufgaben · Neues' : 'Aufgaben'"><Icon name="tasks" /><span>Aufgaben</span><i v-if="news.tasks.length" class="raildot"></i></RouterLink>
       <RouterLink to="/mail" class="ib" :class="{ on: route.path.startsWith('/mail') }" title="E-Mail"><Icon name="mail" /><span>E-Mail</span></RouterLink>
       <RouterLink to="/kontakte" class="ib" :class="{ on: route.path.startsWith('/kontakte') }" title="Kontakte"><Icon name="book" /><span>Kontakte</span></RouterLink>
       <RouterLink to="/notizen" class="ib" :class="{ on: route.path.startsWith('/notizen') }" title="Notizen"><Icon name="note" /><span>Notizen</span></RouterLink>
       <span class="spacer"></span>
-      <RouterLink to="/einstellungen" class="ib" :class="{ on: route.path.startsWith('/einstellungen') }" title="Einstellungen"><Icon name="gear" /><span>Einstellungen</span></RouterLink>
+      <RouterLink to="/einstellungen" class="ib railset" :class="{ on: route.path.startsWith('/einstellungen') }" title="Einstellungen"><Icon name="gear" /><span>Einstellungen</span></RouterLink>
     </nav>
     <div class="body">
       <RouterView v-slot="{ Component }">

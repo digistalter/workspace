@@ -196,4 +196,47 @@ final class TaskTest extends WorkspaceTestCase
         $this->client->loginUser($clara);
         self::assertSame($clara->getId(), $this->find($fromBen['id'])['owner'] ?? null);
     }
+
+    public function testNotesAndHistory(): void
+    {
+        $anna = $this->member('anna', Member::ROLE_ADMIN);
+        $ben = $this->member('ben');
+        $eva = $this->member('eva');
+        $this->client->loginUser($anna);
+        $t = $this->api('POST', '/api/tasks', ['title' => 'NAS', 'mode' => 'open', 'assignee' => $ben->getId(), 'items' => [['t' => 'Stick'], ['t' => 'Einrichten']]]);
+        self::assertSame(['k' => 'new', 'to' => $ben->getId()], ['k' => $t['log'][0]['k'], 'to' => $t['log'][0]['to'] ?? null]);
+
+        // Private Notiz von Anna anhängen, neue Notiz wird mit Ben geteilt
+        $priv = $this->api('POST', '/api/notes', ['title' => 'Nur für Anna']);
+        $this->api('POST', '/api/tasks/'.$t['id'].'/notes', ['note' => $priv['id']]);
+        $r = $this->api('POST', '/api/tasks/'.$t['id'].'/notes', ['title' => 'Zugangsdaten']);
+        self::assertSame(['Nur für Anna', 'Zugangsdaten'], array_column($r['notes'], 'title'));
+        self::assertSame('note', $r['log'][0]['k']);
+
+        // Ben sieht die geteilte Notiz, die private nur als Platzhalter; in der Notiz steht die Aufgabe
+        $this->client->loginUser($ben);
+        $x = $this->find($t['id']);
+        self::assertSame([false, true], array_column($x['notes'], 'visible'));
+        self::assertSame('', $x['notes'][0]['title']);
+        $note = $this->api('GET', '/api/notes/'.$x['notes'][1]['id']);
+        self::assertSame([['id' => $t['id'], 'title' => 'NAS']], $note['tasks']);
+
+        // Häkchen im Verlauf
+        $this->api('POST', '/api/tasks/'.$t['id'].'/check', ['index' => 0]);
+        $x = $this->api('POST', '/api/tasks/'.$t['id'].'/check', ['index' => 1]);
+        self::assertSame(['done', 'step'], [$x['log'][0]['k'], $x['log'][1]['k']]);
+        self::assertSame('Stick', $x['log'][1]['t']);
+
+        // Lösen: Notiz bleibt erhalten
+        $x = $this->api('DELETE', '/api/tasks/'.$t['id'].'/notes/'.$x['notes'][1]['id']);
+        self::assertCount(1, $x['notes']);
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+        $this->api('GET', '/api/notes/'.$note['id']);
+        self::assertSame(200, $this->httpStatus());
+
+        // Unbeteiligte dürfen nichts anhängen
+        $this->client->loginUser($eva);
+        $this->api('POST', '/api/tasks/'.$t['id'].'/notes', ['title' => 'X']);
+        self::assertSame(404, $this->httpStatus());
+    }
 }

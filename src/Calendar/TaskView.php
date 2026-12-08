@@ -6,6 +6,8 @@ namespace App\Calendar;
 
 use App\Entity\Event;
 use App\Entity\Member;
+use App\Entity\Note;
+use App\Entity\NoteShare;
 use App\Entity\Task;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -64,6 +66,7 @@ final class TaskView
         $now = new \DateTimeImmutable();
         // Eingeplant: ein Block, der noch kommt (oder eine Serie)
         $planned = array_values(array_filter($blocks, static fn (Event $e) => '' !== $e->getRepeat() || $e->getEndsAt() >= $now));
+        usort($planned, static fn (Event $a, Event $b) => $a->getStartsAt() <=> $b->getStartsAt());
         $covered = [];
         foreach ($planned as $e) {
             $covered = null === $e->getTaskItems() ? array_keys($t->getItems()) : array_merge($covered, $e->getTaskItems());
@@ -94,9 +97,28 @@ final class TaskView
             'stale' => $staleDays >= Task::STALE_DAYS ? intdiv($staleDays, 7) : null,
             'unseen' => $t->newsFor($me),
             'canSchedule' => $t->maySchedule($me),
+            'blocks' => array_map(static fn (Event $e) => ['id' => $e->getId(), 'start' => $e->getStartsAt()->format($e->isAllDay() ? 'Y-m-d' : 'Y-m-d\TH:i'),
+                'end' => $e->getEndsAt()->format($e->isAllDay() ? 'Y-m-d' : 'Y-m-d\TH:i'), 'allDay' => $e->isAllDay(), 'repeat' => '' !== $e->getRepeat(), 'mine' => $e->getOwner() === $me,
+                'items' => $e->getTaskItems()], $planned),
+            'notes' => array_map(fn (Note $n) => $this->noteRef($n, $me), $t->getNotes()),
+            'log' => $t->getLog(),
             'canEdit' => $t->getOwner() === $me || $t->getAssignee() === $me,
             'canDelete' => $t->getOwner() === $me,
         ];
+    }
+
+    /**
+     * Angehängte Notiz: Titel nur, wenn ich sie sehen darf.
+     *
+     * @return array{id: int|null, title: string, updatedAt: string|null, visible: bool}
+     */
+    public function noteRef(Note $n, Member $me): array
+    {
+        $ok = $n->getOwner() === $me || $n->isSharedAll() || null !== $this->em->getRepository(NoteShare::class)->findOneBy(['note' => $n, 'member' => $me]);
+
+        return $ok
+            ? ['id' => $n->getId(), 'title' => $n->getTitle(), 'updatedAt' => $n->getUpdatedAt()->format('Y-m-d'), 'visible' => true]
+            : ['id' => $n->getId(), 'title' => '', 'updatedAt' => null, 'visible' => false];
     }
 
     /**

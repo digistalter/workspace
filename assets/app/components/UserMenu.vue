@@ -18,6 +18,7 @@ const emit = defineEmits<{ tour: [] }>()
     <div v-if="open" class="menu" style="right:0;top:36px" @click.stop>
       <div style="padding:8px 10px"><b>{{ state.me.name }}</b><div class="small muted">{{ state.me.role === 'admin' ? 'Admin' : 'Mitglied' }}</div></div>
       <hr>
+      <RouterLink to="/einstellungen" class="menuitem" @click="open = false"><button type="button"><Icon name="gear" /> Einstellungen</button></RouterLink>
       <button type="button" @click="open = false; emit('tour')"><Icon name="help" /> Rundgang starten</button>
       <a href="/abmelden" class="menuitem"><button type="button"><Icon name="logout" /> Abmelden</button></a>
     </div>

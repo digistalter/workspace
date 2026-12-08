@@ -17,6 +17,7 @@ const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/', redirect: '/kalender' },
+    { path: '/aufgaben', component: () => import('./tasks/TasksPage.vue'), meta: { title: 'Aufgaben' } },
     { path: '/mail', component: () => import('./mail/MailPage.vue'), meta: { title: 'E-Mail' } },
     { path: '/kontakte', component: () => import('./contacts/ContactsPage.vue'), meta: { title: 'Kontakte' } },
     { path: '/kalender', component: () => import('./cal/CalendarPage.vue'), meta: { title: 'Kalender' } },

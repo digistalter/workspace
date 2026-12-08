@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import Icon from '../components/Icon.vue'
 import IconButton from '../components/IconButton.vue'
 import AppDialog from '../components/AppDialog.vue'
 import { api, avStyle, state, toast } from '../api'
 import { ARTEN, cal, color, dayLabel, dez, dur, icon, load, member, parse } from './store'
-import { loadTasks, openTask, short, tk } from './tasks'
+import { short, taskLink } from './tasks'
 
 const e = computed(() => cal.ev!)
 const del = ref(false)
@@ -49,11 +50,8 @@ async function saveRoutine() {
   await api('POST', '/api/routines', { eventId: e.value.id })
   toast(`Als Vorlage „${e.value.title}“ gespeichert`)
 }
-async function showTask() {
-  if (!tk.loaded) await loadTasks()
-  const t = tk.list.find((x) => x.id === e.value.taskId)
-  if (t) { cal.ev = null; openTask(t) }
-}
+const router = useRouter()
+function showTask() { const id = e.value.taskId; if (id) { cal.ev = null; router.push(taskLink(id)) } }
 async function duplicate() {
   const x = e.value
   await api('POST', '/api/events', { kind: x.kind, title: x.title, start: x.start, end: x.end, allDay: x.allDay, location: x.location, note: x.note, private: x.private, free: x.free, reminder: x.reminder, travel: x.travel, buffer: x.buffer, ...(x.taskId ? { taskId: x.taskId, items: x.taskItems ?? null } : { tasks: (x.tasks ?? []).map((t) => ({ t: t.t, done: false })) }) })

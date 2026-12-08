@@ -20,7 +20,7 @@ export const ICONS: Record<string, string> = {
   moon: '<path d="M12.8 10.2A5.5 5.5 0 0 1 5.8 3.2a5.5 5.5 0 1 0 7 7z"/>',
   sun: '<circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/>',
   bell: '<path d="M4 11V7a4 4 0 0 1 8 0v4l1 1.5H3zM6.5 14h3"/>',
-  note: '<path d="M3 3.5h10M3 6.5h10M3 9.5h7M3 12.5h5"/>',
+  tasks: '<rect x="2" y="2" width="12" height="12" rx="2.5"/><path d="m5 8.2 2 2 4-4.2"/>', note: '<path d="M3 3.5h10M3 6.5h10M3 9.5h7M3 12.5h5"/>',
   mail: '<rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="m2.5 4.5 5.5 4 5.5-4"/>',
   cal: '<rect x="2" y="3" width="12" height="11" rx="1.5"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3"/>',
   people: '<circle cx="6" cy="5.5" r="2.3"/><path d="M1.8 13.5a4.2 4.2 0 0 1 8.4 0"/><circle cx="11.5" cy="6" r="1.8"/><path d="M11 9.4a3.4 3.4 0 0 1 3.6 3.6"/>',
