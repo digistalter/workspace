@@ -32,7 +32,7 @@ final class WebAppController extends AbstractController
             'id' => '/', 'name' => $name, 'short_name' => mb_substr($name, 0, 12), 'description' => 'E-Mail, Kalender, Kontakte und Notizen für dein Team',
             'lang' => 'de', 'dir' => 'ltr', 'start_url' => '/', 'scope' => '/',
             'display' => 'standalone', 'display_override' => ['window-controls-overlay', 'standalone', 'minimal-ui'], 'orientation' => 'any',
-            'background_color' => '#f4f3f1', 'theme_color' => '#f4f3f1',
+            'background_color' => '#ffffff', 'theme_color' => '#ffffff',
             'categories' => ['productivity', 'business'],
             'launch_handler' => ['client_mode' => 'navigate-existing'],
             'icons' => $icons,

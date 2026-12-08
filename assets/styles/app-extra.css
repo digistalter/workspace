@@ -400,6 +400,11 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width
 /* Als App: volle Höhe auch auf Telefonen, Ränder für Notch und Home-Leiste, kein Nachfedern */
 .app { height: 100dvh; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 html, body { overscroll-behavior: none; }
+/* Ränder für Notch und Home-Leiste in den Farben von Kopfzeile und Leiste, damit die App aus einem Guss wirkt */
+.app::before, .app::after { content: ""; position: fixed; left: 0; right: 0; z-index: 70; pointer-events: none; }
+.app::before { top: 0; height: env(safe-area-inset-top); background: var(--paper); }
+.app::after { bottom: 0; height: env(safe-area-inset-bottom); background: var(--paper); }
+@media (max-width: 760px) { .app::after { background: var(--rail); } }
 html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
 .is-app .rail, .is-app .hb, .is-app .side .frow, .is-app .btn { -webkit-user-select: none; user-select: none; }
 .appic { width: 44px; height: 44px; flex: none; display: block; border-radius: 22.5%; box-shadow: 0 0 0 .5px rgba(0, 0, 0, .12), 0 1px 3px rgba(0, 0, 0, .1); }
