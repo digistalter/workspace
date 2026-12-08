@@ -875,3 +875,6 @@ a.prow.go { text-decoration: none; color: inherit; }
   .imgblock > span { grid-column: 1 / -1; }
   .imgblock .btn { align-self: stretch; justify-content: center; width: auto; min-width: 0; height: auto; min-height: 34px; padding: 6px 10px; line-height: 1.25; white-space: normal; }
 }
+/* Suche am Handy: Datum unter dem Titel statt daneben, keine Tastenhinweise */
+.spm2 { display: none; }
+@media (max-width: 760px) { .spi .spm, .spi .spk, .spf, .spinp kbd { display: none; } .spm2 { display: inline; } }

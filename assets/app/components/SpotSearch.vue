@@ -83,7 +83,7 @@ const idx = (it: Item) => flat.value.indexOf(it)
               <button v-for="it in g.items" :key="it.key" type="button" class="spi" :class="{ on: idx(it) === sel }" @mouseenter="sel = idx(it)" @click="it.go()">
                 <span v-if="it.kind === 'mail'" class="avatar sm" :style="{ background: it.color }">{{ it.letter }}</span>
                 <span v-else class="spic" :style="{ background: `color-mix(in srgb, ${it.color} 16%, var(--paper))`, color: it.color }"><Icon :name="it.icon!" /></span>
-                <span class="spt"><b>{{ it.title }}</b><small>{{ it.sub }}</small></span><span class="spm">{{ it.meta }}</span><kbd v-if="idx(it) === sel" class="spk">↵</kbd>
+                <span class="spt"><b>{{ it.title }}</b><small>{{ it.sub }}<span v-if="it.meta" class="spm2">{{ it.sub ? ' · ' : '' }}{{ it.meta }}</span></small></span><span class="spm">{{ it.meta }}</span><kbd v-if="idx(it) === sel" class="spk">↵</kbd>
               </button>
             </template>
           </div>
