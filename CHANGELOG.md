@@ -1,5 +1,13 @@
 # Änderungen
 
+## 1.0.5 – 8. Dezember 2026
+
+- **Aufgaben als eigener Bereich:** eigenes Symbol unter Kalender, mit Meine, Vergeben, Routinen, Erledigt und einem Blick aufs Team
+- **Geöffnete Aufgabe:** Schritte, Beschreibung, angehängte Notizen und Verlauf; Fällig, Zuständig und Einplanen stehen direkt daneben
+- **Notizen anhängen:** vorhandene Notiz suchen oder neue anlegen; die Notiz zeigt, zu welcher Aufgabe sie gehört
+- **Handy:** unten alle fünf Bereiche, Einstellungen im Profilmenü
+- **Kalender:** Aufgaben weiter in der Seitenleiste, zum Einplanen in die Woche ziehen
+
 ## 1.0.4 – 8. Dezember 2026
 
 - **Aufgaben:** Gruppe „Diese Woche“ wieder in voller Breite statt in schmalen Spalten
