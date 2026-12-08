@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.0.8 – 8. Dezember 2026
+
+- **Als App am Handy:** auch die Statusleiste oben hat überall die Farbe der Kopfzeile, nicht nur in geöffneten Notizen und Aufgaben
+
 ## 1.0.7 – 8. Dezember 2026
 
 - **Als App am Handy:** Statusleiste oben und Rand unten haben die Farben von Kopfzeile und Leiste, die App wirkt dadurch aus einem Guss
