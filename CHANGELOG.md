@@ -7,6 +7,7 @@
 - **Aus Single wird Team:** Einstellungen › Workspace › Team einrichten. Deine Daten bleiben privat; zurück zu Single geht es danach nicht.
 - **Homeoffice-Geschichte:** Vergangene Tage behalten ihre Homeoffice-Marke, auch wenn du deine festen Homeoffice-Tage später änderst. Vergangene Tage lassen sich im laufenden und im vorigen Jahr nachtragen. Die Geschichte beginnt mit diesem Update.
 - **Kalender-Einstellungen:** neu gegliedert in Arbeitszeit, Urlaub und Homeoffice sowie Erinnerungen; neu ist der Zähler „Homeoffice im Jahr“.
+- **Avatare ohne Bild:** der Anfangsbuchstabe steht überall gerade, nicht mehr kursiv
 
 ## 1.0.10 – 10. Dezember 2026
 
