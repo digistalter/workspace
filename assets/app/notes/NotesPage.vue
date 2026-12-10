@@ -14,7 +14,8 @@ interface Person { id: number; name: string; first: string; color: string; avata
 
 const list = ref<NoteItem[]>([])
 const people = ref<Person[]>([])
-const filter = ref<'all' | 'mine' | 'shared'>((pref.get('ws.notes.filter') as any) || 'all')
+// Single: nichts zu teilen, also auch kein Filter
+const filter = ref<'all' | 'mine' | 'shared'>(state.single ? 'all' : (pref.get('ws.notes.filter') as any) || 'all')
 function setFilter(f: 'all' | 'mine' | 'shared') { filter.value = f; pref.set('ws.notes.filter', f) }
 const person = (id: number | null) => people.value.find((p) => p.id === id)
 
@@ -187,7 +188,7 @@ async function remove() {
   <div class="content contacts notes" :class="{ reading: !!cur }">
     <button type="button" class="fab cfab" title="Neue Notiz" aria-label="Neue Notiz" @click="create"><Icon name="plus" /></button>
     <div class="clist">
-      <div class="cseg"><span class="vseg"><button v-for="[k, l] in [['all', 'Alle'], ['mine', 'Privat'], ['shared', 'Geteilt']]" :key="k" type="button" :class="{ on: filter === k }" @click="setFilter(k as any)">{{ l }}</button></span></div>
+      <div v-if="!state.single" class="cseg"><span class="vseg"><button v-for="[k, l] in [['all', 'Alle'], ['mine', 'Privat'], ['shared', 'Geteilt']]" :key="k" type="button" :class="{ on: filter === k }" @click="setFilter(k as any)">{{ l }}</button></span></div>
       <template v-for="g in groups" :key="g.label">
         <div class="ngh">{{ g.label }}</div>
         <div class="ngroup">
@@ -207,7 +208,7 @@ async function remove() {
         <span class="nsaved" :class="{ busy: saving || dirty }"><template v-if="saving || dirty">Speichert …</template><template v-else><Icon name="check" />Gespeichert</template></span>
         <span class="nfill"></span>
         <RouterLink v-for="tk in cur.tasks ?? []" :key="tk.id" :to="'/aufgaben?id=' + tk.id" class="nchip ntask" :title="'Gehört zu „' + tk.title + '“'"><Icon name="tasks" /><span class="nct">{{ tk.title }}</span></RouterLink>
-        <button v-if="chip" type="button" class="nchip" :class="{ ro: !cur.mine }" :title="cur.mine ? 'Teilen' : ''" @click="cur.mine && openShare()">
+        <button v-if="chip && !state.single" type="button" class="nchip" :class="{ ro: !cur.mine }" :title="cur.mine ? 'Teilen' : ''" @click="cur.mine && openShare()">
           <span v-if="chip.faces.length" class="nfaces"><i v-for="p in chip.faces" :key="p.id" :style="avStyle(p)">{{ p.name[0] }}</i></span><Icon v-else name="lock" />{{ chip.label }}
         </button>
         <span v-if="cur.mine && cur.id > 0" class="nmore">

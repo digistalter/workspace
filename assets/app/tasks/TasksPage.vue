@@ -21,7 +21,8 @@ onMounted(async () => {
 // Ansicht: eigene Liste, vergebene, Routinen, erledigte oder die einer Person
 type View = 'mine' | 'given' | 'routine' | 'done' | number
 const saved = pref.get('ws.tasks.view')
-const view = ref<View>(saved && /^\d+$/.test(saved) ? Number(saved) : ((saved as View) || 'mine'))
+// Single: Offen, Routinen, Erledigt (nichts zu vergeben, kein Team)
+const view = ref<View>(state.single ? (saved === 'routine' || saved === 'done' ? saved : 'mine') : saved && /^\d+$/.test(saved) ? Number(saved) : ((saved as View) || 'mine'))
 function setView(v: View) { view.value = v; pref.set('ws.tasks.view', String(v)) }
 
 
@@ -47,7 +48,7 @@ const groups = computed<TaskGroup[]>(() => {
   else g = groupTasks(tk.list.filter((t) => t.assignee === v && t.mode !== 'routine'))
   return g.filter((x) => x.list.length)
 })
-const viewName = computed(() => (typeof view.value === 'number' ? member(view.value)?.first ?? '' : { mine: 'Meine', given: 'Vergeben', routine: 'Routinen', done: 'Erledigt' }[view.value]))
+const viewName = computed(() => (typeof view.value === 'number' ? member(view.value)?.first ?? '' : { mine: state.single ? 'Offen' : 'Meine', given: 'Vergeben', routine: 'Routinen', done: 'Erledigt' }[view.value]))
 const empty = computed(() => (view.value === 'done' ? 'Noch nichts erledigt' : view.value === 'given' ? 'Nichts vergeben' : view.value === 'routine' ? 'Keine Routinen' : 'Nichts zu tun'))
 
 // Geöffnete Aufgabe oder neue (Entwurf)
@@ -71,7 +72,7 @@ function fromRoute() {
 watch(() => route.query, () => { if (tk.loaded && (route.query.neu || (route.query.id && Number(route.query.id) !== selId.value))) fromRoute() })
 
 const doneN = (t: Task) => t.items.filter((x) => x.done).length
-const showAssignee = (t: Task) => view.value === 'given' || view.value === 'done' || (t.assignee !== state.me.id && typeof view.value !== 'number')
+const showAssignee = (t: Task) => !state.single && view.value === 'given' || view.value === 'done' || (t.assignee !== state.me.id && typeof view.value !== 'number')
 const unplanned = (t: Task) => view.value === 'mine' && !t.done && t.mode !== 'routine' && !t.planned && t.assignee === state.me.id
 async function toggle(t: Task) {
   const was = t.done
@@ -94,8 +95,8 @@ const sub = (t: Task) => {
   </div>
   <div class="content taskpage" :class="{ reading: !!sel || draft }">
     <nav class="side tside2">
-      <div class="frow" :class="{ on: view === 'mine' }" @click="setView('mine')"><Icon name="user" /><span class="n">Meine</span><span v-if="counts.mine" class="cnt">{{ counts.mine }}</span></div>
-      <div class="frow" :class="{ on: view === 'given' }" @click="setView('given')"><Icon name="send" /><span class="n">Vergeben</span><span v-if="counts.given" class="cnt">{{ counts.given }}</span></div>
+      <div class="frow" :class="{ on: view === 'mine' }" @click="setView('mine')"><Icon :name="state.single ? 'tasks' : 'user'" /><span class="n">{{ state.single ? 'Offen' : 'Meine' }}</span><span v-if="counts.mine" class="cnt">{{ counts.mine }}</span></div>
+      <div v-if="!state.single" class="frow" :class="{ on: view === 'given' }" @click="setView('given')"><Icon name="send" /><span class="n">Vergeben</span><span v-if="counts.given" class="cnt">{{ counts.given }}</span></div>
       <div class="frow" :class="{ on: view === 'routine' }" @click="setView('routine')"><Icon name="repeat" /><span class="n">Routinen</span><span v-if="counts.routine" class="cnt">{{ counts.routine }}</span></div>
       <div class="frow" :class="{ on: view === 'done' }" @click="setView('done')"><Icon name="check" /><span class="n">Erledigt</span></div>
       <template v-if="team.length">
@@ -109,8 +110,9 @@ const sub = (t: Task) => {
 
     <div class="clist tlist">
       <div class="cseg"><span class="vseg">
-        <button type="button" :class="{ on: view === 'mine' || typeof view === 'number' || view === 'routine' }" @click="setView('mine')">Meine<i v-if="counts.mine" class="vcount">{{ counts.mine }}</i></button>
-        <button type="button" :class="{ on: view === 'given' }" @click="setView('given')">Vergeben<i v-if="counts.given" class="vcount">{{ counts.given }}</i></button>
+        <button type="button" :class="{ on: view === 'mine' || typeof view === 'number' || (view === 'routine' && !state.single) }" @click="setView('mine')">{{ state.single ? 'Offen' : 'Meine' }}<i v-if="counts.mine" class="vcount">{{ counts.mine }}</i></button>
+        <button v-if="state.single" type="button" :class="{ on: view === 'routine' }" @click="setView('routine')">Routinen<i v-if="counts.routine" class="vcount">{{ counts.routine }}</i></button>
+        <button v-else type="button" :class="{ on: view === 'given' }" @click="setView('given')">Vergeben<i v-if="counts.given" class="vcount">{{ counts.given }}</i></button>
         <button type="button" :class="{ on: view === 'done' }" @click="setView('done')">Erledigt</button>
       </span></div>
       <template v-for="g in groups" :key="g.key">

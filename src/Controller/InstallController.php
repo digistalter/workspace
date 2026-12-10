@@ -24,12 +24,12 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * Einmalige Installation über install.php: 8 Schritte, danach dauerhaft gesperrt.
+ * Einmalige Installation über install.php: 9 Schritte, danach dauerhaft gesperrt.
  * Der Fortschritt steht in der Sitzung; jeder Schritt prüft, ob die vorigen erledigt sind.
  */
 final class InstallController extends AbstractController
 {
-    private const TOTAL = 8;
+    private const TOTAL = 9;
 
     public function __construct(
         private readonly InstallState $state,
@@ -45,7 +45,7 @@ final class InstallController extends AbstractController
         }
         $s = $req->getSession();
         $step = max(1, min((int) $s->get('install_step', 1), self::TOTAL));
-        if ($req->isMethod('POST') && $req->request->has('back') && $step > 1 && $step <= 5) {
+        if ($req->isMethod('POST') && $req->request->has('back') && $step > 1 && $step <= 6) {
             $s->set('install_step', $step - 1);
 
             return $this->redirectToRoute('install');
@@ -89,6 +89,23 @@ final class InstallController extends AbstractController
                 break;
 
             case 4:
+                $ws = $em->find(WorkspaceSettings::class, 1);
+                $view['mode'] = $s->get('install_mode');
+                if ($req->isMethod('POST')) {
+                    $mode = (string) $req->request->get('mode');
+                    if (\in_array($mode, [WorkspaceSettings::MODE_SINGLE, WorkspaceSettings::MODE_TEAM], true)) {
+                        $ws ??= new WorkspaceSettings();
+                        $ws->chooseMode($mode);
+                        $em->persist($ws);
+                        $em->flush();
+                        $s->set('install_mode', $mode);
+
+                        return $this->next($s, 5);
+                    }
+                }
+                break;
+
+            case 5:
                 $view['states'] = WorkspaceSettings::STATES;
                 if ($req->isMethod('POST')) {
                     $state = (string) $req->request->get('state');
@@ -97,11 +114,12 @@ final class InstallController extends AbstractController
                     $em->persist($ws);
                     $em->flush();
 
-                    return $this->next($s, 5);
+                    return $this->next($s, 6);
                 }
                 break;
 
-            case 5:
+            case 6:
+                $view['single'] = (bool) $em->find(WorkspaceSettings::class, 1)?->isSingle();
                 if ($req->isMethod('POST')) {
                     $name = trim((string) $req->request->get('name'));
                     $login = mb_strtolower(trim((string) $req->request->get('login')));
@@ -121,12 +139,12 @@ final class InstallController extends AbstractController
                         $em->flush();
                         $s->set('install_member', $m->getId());
 
-                        return $this->next($s, 6);
+                        return $this->next($s, 7);
                     }
                 }
                 break;
 
-            case 6:
+            case 7:
                 $m = $this->member($s, $em);
                 if (!$s->has('install_totp')) {
                     $s->set('install_totp', $this->totp->generateSecret());
@@ -135,7 +153,7 @@ final class InstallController extends AbstractController
                 $em->flush();
                 if ($req->isMethod('POST')) {
                     if ($this->totp->checkCode($m, preg_replace('/\D/', '', (string) $req->request->get('code')) ?? '')) {
-                        return $this->next($s, 7);
+                        return $this->next($s, 8);
                     }
                     $error = 'Der Code stimmt nicht. Prüfe, ob die Uhrzeit auf dem Handy stimmt.';
                 }
@@ -143,7 +161,7 @@ final class InstallController extends AbstractController
                 $view['secret'] = trim(chunk_split((string) $s->get('install_totp'), 4, ' '));
                 break;
 
-            case 7:
+            case 8:
                 $m = $this->member($s, $em);
                 if (!$s->has('install_codes')) {
                     $codes = Codes::backupCodes();
@@ -154,12 +172,12 @@ final class InstallController extends AbstractController
                 if ($req->isMethod('POST') && $req->request->get('saved')) {
                     $s->remove('install_codes');
 
-                    return $this->next($s, 8);
+                    return $this->next($s, 9);
                 }
                 $view['codes'] = $s->get('install_codes');
                 break;
 
-            case 8:
+            case 9:
                 $ws = $em->find(WorkspaceSettings::class, 1);
                 $view['cronUrl'] = $req->getSchemeAndHttpHost().'/cron/'.$this->state->cronSecret();
                 $view['cronOk'] = null !== $ws?->getLastCronRun();
@@ -197,7 +215,7 @@ final class InstallController extends AbstractController
     {
         $m = $em->find(Member::class, (int) $s->get('install_member'));
         if (!$m instanceof Member) {
-            $s->set('install_step', 5);
+            $s->set('install_step', 6);
             throw $this->createNotFoundException();
         }
 

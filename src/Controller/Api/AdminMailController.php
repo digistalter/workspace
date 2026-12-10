@@ -43,6 +43,9 @@ final class AdminMailController extends ApiBase
     #[Route('/shared', methods: ['POST'])]
     public function createShared(Request $r): JsonResponse
     {
+        if (null !== ($stop = $this->teamOnly())) {
+            return $stop;
+        }
         $b = $this->body($r);
         $a = $this->newAccount($b, null, MailAccount::SHARED);
         if (\is_string($a)) {
@@ -62,6 +65,9 @@ final class AdminMailController extends ApiBase
     #[Route('/shared/{id}', methods: ['PATCH'], requirements: ['id' => '\d+'])]
     public function updateShared(int $id, Request $r): JsonResponse
     {
+        if (null !== ($stop = $this->teamOnly())) {
+            return $stop;
+        }
         $a = $this->em->getRepository(MailAccount::class)->findOneBy(['id' => $id, 'kind' => MailAccount::SHARED]) ?? throw $this->createNotFoundException();
         $b = $this->body($r);
         if (!empty($b['displayName'])) { $a->setDisplayName(trim((string) $b['displayName'])); }
@@ -82,6 +88,9 @@ final class AdminMailController extends ApiBase
     #[Route('/shared/{id}', methods: ['DELETE'], requirements: ['id' => '\d+'])]
     public function removeShared(int $id, \App\Service\Avatars $avatars): JsonResponse
     {
+        if (null !== ($stop = $this->teamOnly())) {
+            return $stop;
+        }
         $a = $this->em->getRepository(MailAccount::class)->findOneBy(['id' => $id, 'kind' => MailAccount::SHARED]) ?? throw $this->createNotFoundException();
         $this->audit->log($this->me(), 'shared_removed', $a->getAddress());
         $avatars->remove($a);
@@ -158,6 +167,9 @@ final class AdminMailController extends ApiBase
     #[Route('/invitations/{id}/accounts', methods: ['POST'], requirements: ['id' => '\d+'])]
     public function createInvited(int $id, Request $r): JsonResponse
     {
+        if (null !== ($stop = $this->teamOnly())) {
+            return $stop;
+        }
         $inv = $this->em->find(Invitation::class, $id);
         if (null === $inv || null !== $inv->getResetFor()) {
             throw $this->createNotFoundException();
@@ -178,6 +190,9 @@ final class AdminMailController extends ApiBase
     #[Route('/invitations/{id}/accounts/{aid}', methods: ['PATCH'], requirements: ['id' => '\d+', 'aid' => '\d+'])]
     public function updateInvited(int $id, int $aid, Request $r): JsonResponse
     {
+        if (null !== ($stop = $this->teamOnly())) {
+            return $stop;
+        }
         $a = $this->em->getRepository(MailAccount::class)->findOneBy(['id' => $aid, 'invitation' => $id]) ?? throw $this->createNotFoundException();
         if (null !== $error = $this->change($a, $this->body($r))) {
             return $this->fail($error);
@@ -190,6 +205,9 @@ final class AdminMailController extends ApiBase
     #[Route('/invitations/{id}/accounts/{aid}', methods: ['DELETE'], requirements: ['id' => '\d+', 'aid' => '\d+'])]
     public function removeInvited(int $id, int $aid): JsonResponse
     {
+        if (null !== ($stop = $this->teamOnly())) {
+            return $stop;
+        }
         $a = $this->em->getRepository(MailAccount::class)->findOneBy(['id' => $aid, 'invitation' => $id]) ?? throw $this->createNotFoundException();
         $this->em->remove($a);
         $this->em->flush();

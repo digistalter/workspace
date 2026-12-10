@@ -113,6 +113,9 @@ final class NoteController extends ApiBase
     #[Route('/{id}/share', methods: ['PUT'], requirements: ['id' => '\d+'])]
     public function share(int $id, Request $r): JsonResponse
     {
+        if (null !== ($stop = $this->teamOnly())) {
+            return $stop;
+        }
         $me = $this->me();
         $n = $this->note($id, $me);
         if ($n->getOwner() !== $me) {

@@ -219,11 +219,11 @@ watch(() => f.startTime, (v, o) => {
           <button v-for="(x, i) in chosen.items" :key="i" type="button" class="titem" :class="{ done: x.done }" @click="togglePick(i)"><span class="cb" :class="{ on: isPicked(i) }"><Icon name="check" /></span><span style="flex:1">{{ x.t }}</span><i v-if="x.who && x.who !== state.me.id" class="av" :style="avStyle(cal.members.find((m) => m.id === x.who))">{{ cal.members.find((m) => m.id === x.who)?.name[0] }}</i></button>
         </div>
       </div>
-      <div v-if="f.kind === 'event'" class="field gfield"><span>Einladen</span>
+      <div v-if="f.kind === 'event'" class="field gfield"><span>{{ state.single ? 'Gäste' : 'Einladen' }}</span>
         <div class="ginp" @click="($refs.gin as HTMLInputElement)?.focus()">
           <span v-for="m in invitedMembers" :key="'m' + m.id" class="gchip" :title="memberStatus[m.id] ? GST[memberStatus[m.id]] : 'Aus dem Workspace'"><i class="av" :style="avStyle(cal.members.find((x) => x.id === m.id))">{{ m.name[0] }}</i>{{ m.first }}<i v-if="memberStatus[m.id]" class="gst" :class="memberStatus[m.id]"></i><button type="button" class="ib sm" title="Entfernen" @click.stop="toggleWith(m.id)"><Icon name="x" /></button></span>
           <span v-for="(g, i) in f.guests" :key="g.email" class="gchip" :title="g.email + (g.status ? ' · ' + GST[g.status] : '')"><i class="gav"><Icon name="mail" /></i>{{ g.name || g.email }}<i v-if="g.status" class="gst" :class="g.status"></i><button type="button" class="ib sm" title="Entfernen" @click.stop="f.guests.splice(i, 1)"><Icon name="x" /></button></span>
-          <input ref="gin" v-model="guestInp" :placeholder="f.guests.length || f.with.length ? '' : 'Name oder E-Mail-Adresse'" autocomplete="off" data-bwignore data-1p-ignore data-lpignore="true" @input="onGuestInput" @focus="onGuestFocus" @keydown="guestKey" @blur="guestInp.trim() && !guestSug?.items.length ? addGuest() : (guestSug = null)">
+          <input ref="gin" v-model="guestInp" :placeholder="f.guests.length || f.with.length ? '' : (state.single ? 'E-Mail-Adresse' : 'Name oder E-Mail-Adresse')" autocomplete="off" data-bwignore data-1p-ignore data-lpignore="true" @input="onGuestInput" @focus="onGuestFocus" @keydown="guestKey" @blur="guestInp.trim() && !guestSug?.items.length ? addGuest() : (guestSug = null)">
         </div>
         <div v-if="guestSug?.items.length" class="sugbox">
           <button v-for="(x, i) in guestSug.items" :key="x.kind === 'm' ? 'm' + x.id : x.addr" type="button" :class="{ on: i === guestSug.i }" @mousedown.prevent="addPick(x)">
@@ -248,8 +248,8 @@ watch(() => f.startTime, (v, o) => {
       </div>
       <label v-if="f.kind === 'event'" class="field"><span>Ort oder Videolink</span><input v-model="f.location" class="inp" maxlength="200" placeholder="Adresse oder Link"></label>
       <label class="field"><span>Notiz</span><textarea v-model="f.note" class="inp" rows="2"></textarea></label>
-      <label v-if="f.kind === 'event'" class="chk" style="margin:0 0 8px"><button type="button" class="sw" :class="{ on: f.free }" @click="f.free = !f.free"></button> Als frei anzeigen <span class="small muted">· steht im Kalender, blockiert dich aber nicht</span></label>
-      <label class="chk" style="margin:0"><button type="button" class="sw" :class="{ on: f.private }" @click="f.private = !f.private"></button> Privat <span class="small muted">· {{ f.kind === 'event' && f.free ? 'die anderen sehen nur einen Rahmen' : 'der Workspace sieht nur „Belegt“' }}</span></label>
+      <label v-if="f.kind === 'event'" class="chk" :style="{ margin: state.single ? 0 : '0 0 8px' }"><button type="button" class="sw" :class="{ on: f.free }" @click="f.free = !f.free"></button> Als frei anzeigen <span class="small muted">· steht im Kalender, blockiert dich aber nicht</span></label>
+      <label v-if="!state.single" class="chk" style="margin:0"><button type="button" class="sw" :class="{ on: f.private }" @click="f.private = !f.private"></button> Privat <span class="small muted">· {{ f.kind === 'event' && f.free ? 'die anderen sehen nur einen Rahmen' : 'der Workspace sieht nur „Belegt“' }}</span></label>
     </template>
   </AppDialog>
 </template>

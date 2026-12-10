@@ -1,5 +1,13 @@
 # Änderungen
 
+## 1.1.0 – 10. Dezember 2026
+
+- **Single oder Team:** Bei der Installation wählst du, ob der Workspace nur für dich ist (Single) oder für ein Team mit bis zu 10 Personen. Bestehende Workspaces bleiben Team.
+- **Single:** keine Einladungen, Rollen, gemeinsamen Postfächer, geteilten Notizen oder gemeinsamen Kontakte. Postfächer und Signatur richtest du unter „E-Mail-Konten“ selbst ein. Aufgaben haben die Ansichten Offen, Routinen und Erledigt; Termine haben Gäste per E-Mail; Homeoffice steht als Marke am Tag.
+- **Aus Single wird Team:** Einstellungen › Workspace › Team einrichten. Deine Daten bleiben privat; zurück zu Single geht es danach nicht.
+- **Homeoffice-Geschichte:** Vergangene Tage behalten ihre Homeoffice-Marke, auch wenn du deine festen Homeoffice-Tage später änderst. Vergangene Tage lassen sich im laufenden und im vorigen Jahr nachtragen. Die Geschichte beginnt mit diesem Update.
+- **Kalender-Einstellungen:** neu gegliedert in Arbeitszeit, Urlaub und Homeoffice sowie Erinnerungen; neu ist der Zähler „Homeoffice im Jahr“.
+
 ## 1.0.10 – 10. Dezember 2026
 
 - **Einladungen an Externe:** Zu- und Absagen aus Outlook, Gmail und Apple Mail kommen jetzt zuverlässig im Kalender an

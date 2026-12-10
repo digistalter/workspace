@@ -36,7 +36,7 @@ onMounted(load)
 const EVENTS: Record<string, string | ((d: string) => string)> = {
   login: 'Angemeldet', login_code_failed: 'Anmeldung mit falschem Code versucht', password_changed: 'Passwort geändert',
   backup_codes_renewed: 'Neue Notfallcodes erstellt', logout_everywhere: 'Auf allen anderen Geräten abgemeldet',
-  invitation_accepted: 'Zugang eingerichtet', access_reset_done: 'Zugang neu eingerichtet',
+  invitation_accepted: 'Zugang eingerichtet', access_reset_done: 'Zugang neu eingerichtet', workspace_team: 'Auf Team umgestellt',
   passkey_added: (d) => (d ? `Passkey „${d}“ hinzugefügt` : 'Passkey hinzugefügt'), passkey_removed: (d) => (d ? `Passkey „${d}“ entfernt` : 'Passkey entfernt'),
   workspace_settings: (d) => ({ accent: 'Farbe des Workspace geändert', holidayState: 'Bundesland für die Feiertage geändert', retentionYears: 'Aufbewahrung der Daten geändert', name: 'Name des Workspace geändert' })[d] ?? 'Einstellungen des Workspace geändert',
   signature_updated: (d) => (d === state.me.name ? 'Deine Signatur geändert' : `Signatur von ${d} geändert`),

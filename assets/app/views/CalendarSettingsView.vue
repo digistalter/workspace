@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import Icon from '../components/Icon.vue'
-import { api, toast } from '../api'
+import { api, state, toast } from '../api'
 
-interface S { showDetails: boolean; vacationDays: number | null; carryOver: number; workdays: number[]; workStart: string; workEnd: string; homeofficeDays: number[]; private: number; others: { name: string; color: string; details: boolean }[] }
+interface S { showDetails: boolean; vacationDays: number | null; carryOver: number; workdays: number[]; workStart: string; workEnd: string; homeofficeDays: number[]; private: number; homeYear: number; others: { name: string; color: string; details: boolean }[] }
 const s = ref<S | null>(null)
 const WD = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'], WDL = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag']
 const notify = ref(typeof Notification !== 'undefined' ? Notification.permission : 'denied')
@@ -31,6 +31,7 @@ const num = (v: string) => (v.trim() === '' ? null : Number(v.replace(',', '.'))
 <template>
   <h2>Kalender</h2>
   <template v-if="s">
+    <template v-if="!state.single">
     <div class="gt">Was der Workspace sieht</div>
     <div class="group">
       <div class="prow"><div class="w">Einzelheiten zeigen<small>{{ s.showDetails ? 'Die anderen sehen Titel, Ort und Notiz.' : 'Die anderen sehen nur, wann du belegt bist.' }}</small></div><button type="button" class="sw" :class="{ on: s.showDetails }" @click="save({ showDetails: !s.showDetails }, s.showDetails ? 'Der Workspace sieht nur noch, wann du belegt bist' : 'Der Workspace sieht jetzt Einzelheiten deiner Einträge')"></button></div>
@@ -40,13 +41,21 @@ const num = (v: string) => (v.trim() === '' ? null : Number(v.replace(',', '.'))
       <div class="gt">Was du von anderen siehst</div>
       <div class="group"><div v-for="o in s.others" :key="o.name" class="prow"><span class="dot" :style="{ background: o.color }"></span><div class="w">{{ o.name }}<small>{{ o.details ? 'zeigt Einzelheiten' : 'zeigt nur, wann Zeit belegt ist' }}</small></div></div></div>
     </template>
-    <div class="gt">Anzeige</div>
+    </template>
+    <div class="gt">Arbeitszeit</div>
     <div class="group">
-      <div class="prow"><div class="w">Urlaubstage pro Jahr<small>Leer lassen, um nur zu zählen.</small></div><input class="inp num" :value="s.vacationDays ?? ''" inputmode="numeric" placeholder="–" @change="save({ vacationDays: num(($event.target as HTMLInputElement).value) as any }, 'Gespeichert')"></div>
-      <div v-if="s.vacationDays != null" class="prow"><div class="w">Resturlaub aus {{ new Date().getFullYear() - 1 }}</div><input class="inp num" :value="String(s.carryOver).replace('.', ',')" inputmode="decimal" @change="save({ carryOver: (num(($event.target as HTMLInputElement).value) ?? 0) as any }, 'Gespeichert')"></div>
       <div class="prow wrapm"><div class="w">Arbeitstage</div><span class="wdsel"><button v-for="(w, i) in WD" :key="i" type="button" :class="{ on: s.workdays.includes(i) }" :title="WDL[i]" @click="toggleDay('workdays', i)">{{ w }}</button></span></div>
       <div class="prow wrapm"><div class="w">Arbeitszeit</div><span class="whrs"><input type="time" class="inp" :value="s.workStart" step="900" @change="saveHours('workStart', $event)"><span>–</span><input type="time" class="inp" :value="s.workEnd" step="900" @change="saveHours('workEnd', $event)"></span></div>
       <div class="prow wrapm"><div class="w">Homeoffice-Tage</div><span class="wdsel"><button v-for="(w, i) in WD" :key="i" type="button" :class="{ on: s.homeofficeDays.includes(i) }" :disabled="!s.workdays.includes(i)" :title="WDL[i]" @click="toggleDay('homeofficeDays', i)">{{ w }}</button></span></div>
+    </div>
+    <div class="gt">Urlaub und Homeoffice</div>
+    <div class="group">
+      <div class="prow"><div class="w">Urlaubstage pro Jahr<small>Leer lassen, um nur zu zählen.</small></div><input class="inp num" :value="s.vacationDays ?? ''" inputmode="numeric" placeholder="–" @change="save({ vacationDays: num(($event.target as HTMLInputElement).value) as any }, 'Gespeichert')"></div>
+      <div v-if="s.vacationDays != null" class="prow"><div class="w">Resturlaub aus {{ new Date().getFullYear() - 1 }}</div><input class="inp num" :value="String(s.carryOver).replace('.', ',')" inputmode="decimal" @change="save({ carryOver: (num(($event.target as HTMLInputElement).value) ?? 0) as any }, 'Gespeichert')"></div>
+      <div class="prow"><div class="w">Homeoffice in {{ new Date().getFullYear() }}<small>Bis heute</small></div><span class="pill">{{ s.homeYear }} {{ s.homeYear === 1 ? 'Tag' : 'Tage' }}</span></div>
+    </div>
+    <div class="gt">Erinnerungen</div>
+    <div class="group">
       <div class="prow"><div class="w">Erinnerungen als Meldung<small>Nur solange der Workspace in einem Tab offen ist.</small></div>
         <button v-if="notify === 'granted'" type="button" class="btn" disabled><Icon name="check" /> Erlaubt</button>
         <button v-else type="button" class="btn" :disabled="notify === 'denied'" @click="allow">{{ notify === 'denied' ? 'Im Browser gesperrt' : 'Erlauben' }}</button></div>

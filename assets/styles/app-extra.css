@@ -15,6 +15,19 @@ body > .auth { min-height: 100vh; }
 .acard form > .alead, .acard > .alead { margin-bottom: 24px; }
 .acard form > h2 + .field, .acard form > h2 + .err, .acard form > h2 + .alist { margin-top: 20px; }
 .acard .cmd code { overflow-wrap: anywhere; }
+/* Installation: Single oder Team */
+.mchoice { display: grid; gap: 12px; margin-bottom: 24px; }
+.mchoice label { display: flex; align-items: flex-start; gap: 14px; padding: 16px; border: 1.5px solid var(--line); border-radius: var(--r-lg); background: var(--paper); cursor: pointer; transition: border-color .12s, box-shadow .12s; }
+.mchoice input { position: absolute; opacity: 0; pointer-events: none; }
+.mchoice .mci { width: 44px; height: 44px; border-radius: 12px; background: var(--fill); color: var(--ink-2); display: grid; place-items: center; flex: none; }
+.mchoice .mci svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.mchoice .w { flex: 1; min-width: 0; } .mchoice b { display: block; font-size: 15.5px; margin-bottom: 3px; } .mchoice small { display: block; color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+.mchoice .rd { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--line); flex: none; margin-top: 2px; display: grid; place-items: center; }
+.mchoice label:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.mchoice label:has(input:checked) .mci { background: color-mix(in srgb, var(--accent) 12%, var(--paper)); color: var(--accent); }
+.mchoice label:has(input:checked) .rd { border-color: var(--accent); } .mchoice label:has(input:checked) .rd::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.mchoice label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+form:has(.mchoice):not(:has(.mchoice input:checked)) .aactions .sug { opacity: .45; pointer-events: none; box-shadow: none; }
 
 /* In der echten Oberfläche liegen Dialoge und Hinweise über dem ganzen Fenster */
 .scrim { position: fixed; }
@@ -827,3 +840,26 @@ a.prow.go { text-decoration: none; color: inherit; }
 /* Suche am Handy: Datum unter dem Titel statt daneben, keine Tastenhinweise */
 .spm2 { display: none; }
 @media (max-width: 760px) { .spi .spm, .spi .spk, .spf, .spinp kbd { display: none; } .spm2 { display: inline; } }
+
+/* Single: Karte mit dem Umstieg auf Team */
+.teamup .tup { border-top: 1px solid var(--line-soft); padding: 14px 0 16px; }
+.teamup .tup p { margin: 0 0 10px; font-size: 13.5px; color: var(--ink-2); line-height: 1.5; }
+.teamup .tup ul { list-style: none; margin: 0 0 12px; padding: 0; }
+.teamup .tup li { display: flex; gap: 10px; align-items: center; font-size: 13.5px; padding: 4px 0; color: var(--ink-2); }
+.teamup .tup li .ic { color: var(--ok); flex: none; }
+.teamup .tup .tone { display: flex; width: 100%; justify-content: center; height: 40px; margin-top: 4px; }
+.teamup .tup .tbtns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 4px; }
+.teamup .tup .tbtns .btn { width: 100%; justify-content: center; height: 40px; }
+
+/* Single: Tagesmarke Homeoffice statt Köpfen */
+.wr.dm { gap: 4px; align-items: center; }
+.dmark { display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 18px; min-width: 22px; padding: 0 5px; border-radius: 9px; border: 1px solid transparent; background: none; font: inherit; font-size: 11.5px; font-weight: 500; text-transform: none; letter-spacing: 0; cursor: pointer; color: var(--muted); }
+.dmark .ic svg { width: 12px; height: 12px; }
+.dmark.home { background: var(--ok-soft); color: var(--ok); }
+.dmark.home[disabled] { cursor: default; }
+.dmark.add { border: 1px dashed var(--line); opacity: 0; transition: opacity .12s; }
+.week .dh:hover .dmark.add, .dmark.add.lab, .dmark.add:focus-visible { opacity: 1; }
+@media (hover: none) { .dmark.add { opacity: .75; } }
+.dmark.lab { height: 22px; padding: 0 9px; border-radius: 11px; font-size: 12px; }
+.dmark.lab .ic svg { width: 13px; height: 13px; }
+.dmark:not([disabled]):hover { filter: brightness(.97); }

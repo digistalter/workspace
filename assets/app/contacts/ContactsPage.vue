@@ -16,7 +16,8 @@ const FIELDS: Record<string, string> = { firstName: 'Vorname', lastName: 'Nachna
 const router = useRouter()
 const route = useRoute()
 const list = ref<Contact[]>([])
-const filter = ref<'all' | 'shared' | 'mine'>((pref.get('ws.contacts.filter') as any) || 'all')
+// Single: alle Kontakte sind privat, kein Filter
+const filter = ref<'all' | 'shared' | 'mine'>(state.single ? 'all' : (pref.get('ws.contacts.filter') as any) || 'all')
 const load = async () => { list.value = await api<Contact[]>('GET', '/api/contacts'); if (tourOn() && !list.value.length) list.value = sampleContacts(); if (selId.value && !list.value.some((c) => c.id === selId.value)) selId.value = null }
 
 // Auswahl rechts: Angaben, letzte Mails, nächste Termine
@@ -158,7 +159,7 @@ const byLine = computed(() => { const c = ed.value?.c; if (!c?.shared) return ''
   <div class="content contacts" :class="{ reading: !!sel }">
     <button type="button" class="fab cfab" title="Neuer Kontakt" aria-label="Neuer Kontakt" @click="open()"><Icon name="plus" /></button>
     <div class="clist">
-      <div class="cseg"><span class="vseg"><button v-for="[k, l] in [['all', 'Alle'], ['shared', 'Gemeinsam'], ['mine', 'Privat']]" :key="k" type="button" :class="{ on: filter === k }" @click="setFilter(k as any)">{{ l }}</button></span></div>
+      <div v-if="!state.single" class="cseg"><span class="vseg"><button v-for="[k, l] in [['all', 'Alle'], ['shared', 'Gemeinsam'], ['mine', 'Privat']]" :key="k" type="button" :class="{ on: filter === k }" @click="setFilter(k as any)">{{ l }}</button></span></div>
       <div v-for="c in shown" :key="c.id" class="crow" :class="{ on: c.id === selId }" @click="pick(c)">
         <span class="avatar" :style="faceFor(c.address, colorFor(c.name))">{{ c.name[0]?.toUpperCase() }}</span>
         <div class="w"><b>{{ c.name }}<span v-if="c.shared" class="cshared" title="Gemeinsamer Kontakt"><Icon name="people" /></span></b><small v-if="c.name !== c.address">{{ c.company && c.company !== c.name ? c.company + ' · ' : '' }}{{ c.address }}</small></div>
@@ -173,7 +174,7 @@ const byLine = computed(() => { const c = ed.value?.c; if (!c?.shared) return ''
         <div class="cbody cinfo">
           <div class="chero">
             <span class="avatar xl" :style="faceFor(sel.address, colorFor(sel.name))">{{ sel.name[0]?.toUpperCase() }}</span>
-            <div class="w"><h2>{{ sel.name }}</h2><small>{{ sel.company && sel.company !== sel.name ? sel.company + ' · ' : '' }}{{ sel.shared ? 'Gemeinsamer Kontakt' : 'Privater Kontakt' }}</small></div>
+            <div class="w"><h2>{{ sel.name }}</h2><small>{{ [sel.company && sel.company !== sel.name ? sel.company : '', state.single ? '' : sel.shared ? 'Gemeinsamer Kontakt' : 'Privater Kontakt'].filter(Boolean).join(' · ') }}</small></div>
           </div>
           <div class="cacts">
             <button type="button" class="btn sug" @click="write(sel)"><Icon name="send" /> Mail schreiben</button>
@@ -241,7 +242,7 @@ const byLine = computed(() => { const c = ed.value?.c; if (!c?.shared) return ''
     <label class="field"><span>Telefon (freiwillig)</span><input v-model="ed.phone" class="inp" inputmode="tel" /></label>
     <label class="field"><span>Geburtstag (freiwillig)</span><input v-model="ed.birthday" class="inp" placeholder="z. B. 14.03. oder 14.03.1990" /></label>
     <label class="field" style="margin-bottom:0"><span>Notiz (freiwillig)</span><textarea v-model="ed.note" class="inp" rows="2"></textarea><small v-if="ed.shared" class="help">Alle im Workspace sehen die Notiz.</small></label>
-    <div class="cswitch">
+    <div v-if="!state.single" class="cswitch">
       <div class="prow"><div class="w">Für alle im Workspace</div><button type="button" class="sw" :class="{ on: ed.shared }" role="switch" :aria-checked="ed.shared" @click="toggleShared"></button></div>
       <div v-if="ed.shared && ed.c?.shared" class="prow"><div class="w">Geburtstag in meinem Kalender</div><button type="button" class="sw" :class="{ on: ed.bdayShow }" role="switch" :aria-checked="ed.bdayShow" @click="ed.bdayShow = !ed.bdayShow"></button></div>
     </div>

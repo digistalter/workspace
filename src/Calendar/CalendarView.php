@@ -20,7 +20,7 @@ final class CalendarView
     /** @var array<int, list<array{email: string, name: string, status: string}>> */
     private array $guestsOf = [];
 
-    public function __construct(private readonly EntityManagerInterface $em, private readonly \App\Contacts\ContactService $contacts, private readonly TaskView $tasks) {}
+    public function __construct(private readonly EntityManagerInterface $em, private readonly \App\Contacts\ContactService $contacts, private readonly TaskView $tasks, private readonly PresenceHistory $history) {}
 
     public function state(): string
     {
@@ -140,7 +140,8 @@ final class CalendarView
     }
 
     /**
-     * Homeoffice-Leiste: je Tag (ab heute) die Personen im Homeoffice und, an Tagen an denen die meisten arbeiten, wer frei hat.
+     * Homeoffice-Leiste: je Tag die Personen im Homeoffice und, an Tagen an denen die meisten arbeiten, wer frei hat.
+     * Festgeschriebene Tage (Vergangenheit) zeigen nur, was gespeichert ist; vor Beginn der Geschichte gibt es nichts.
      *
      * @param list<Member> $members
      *
@@ -149,19 +150,16 @@ final class CalendarView
     public function presence(Member $me, array $members, \DateTimeImmutable $from, \DateTimeImmutable $to): array
     {
         $today = new \DateTimeImmutable('today');
-        $start = max($from, $today);
+        $ws = $this->em->find(WorkspaceSettings::class, 1);
+        $fixed = $ws?->getPresenceFixed() ?? $today->modify('-1 day');
+        $start = max($from, $ws?->getPresenceSince() ?? $today);
+        $editFrom = $this->history->editableFrom();
         $places = [];
         foreach ($this->em->createQuery('SELECT w FROM '.Workplace::class.' w WHERE w.day >= :a AND w.day < :b')->setParameters(['a' => $start, 'b' => $to])->getResult() as $w) {
             /** @var Workplace $w */
             $places[$w->getMember()->getId().'|'.$w->getDay()->format('Y-m-d')] = $w->getPlace();
         }
-        $vac = [];
-        foreach ($this->em->createQuery('SELECT e FROM '.Event::class.' e WHERE e.kind = \'vac\' AND e.startsAt < :b AND e.endsAt >= :a')->setParameters(['a' => $start, 'b' => $to])->getResult() as $e) {
-            /** @var Event $e */
-            for ($d = $e->getStartsAt(); $d <= $e->getEndsAt(); $d = $d->modify('+1 day')) {
-                $vac[$e->getOwner()->getId().'|'.$d->format('Y-m-d')] = true;
-            }
-        }
+        $vac = $start < $to ? $this->history->vacation($start, $to) : [];
         $state = $this->state();
         $out = [];
         for ($d = $start; $d < $to; $d = $d->modify('+1 day')) {
@@ -175,8 +173,14 @@ final class CalendarView
                 if ($hol || isset($vac[$k])) {
                     continue;
                 }
+                if ($d <= $fixed) {
+                    if ('home' === ($places[$k] ?? null)) {
+                        $row[] = ['id' => $m->getId(), 'state' => 'home'];
+                    }
+                    continue;
+                }
                 if (!\in_array($wd, $m->getWorkdays(), true)) {
-                    if ($working > 0 && $working * 2 >= \count($members)) {
+                    if ($d >= $today && $working > 0 && $working * 2 >= \count($members)) {
                         $row[] = ['id' => $m->getId(), 'state' => 'off'];
                     }
                     continue;
@@ -186,8 +190,8 @@ final class CalendarView
                     $row[] = ['id' => $m->getId(), 'state' => 'home'];
                 }
             }
-            // Kann ich hier Homeoffice eintragen?
-            $mineFree = !$hol && !isset($vac[$me->getId().'|'.$ymd]) && \in_array($wd, $me->getWorkdays(), true);
+            // Kann ich hier Homeoffice eintragen (auch nachträglich)?
+            $mineFree = !$hol && !isset($vac[$me->getId().'|'.$ymd]) && \in_array($wd, $me->getWorkdays(), true) && $d >= $editFrom;
             $out[$ymd] = ['people' => $row, 'canHome' => $mineFree];
         }
 

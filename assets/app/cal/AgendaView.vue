@@ -124,7 +124,7 @@ onMounted(() => nextTick(onScroll))
         <div class="adate"><small>{{ WD[wdIdx(r.d)] }}</small><b>{{ r.d.getDate() }}</b></div>
         <div class="aglist">
           <div v-if="people(r.k) || (r.k === today && cal.presence[r.k]?.canHome)" class="aprs">
-            <PeopleStack :vac="vacPeople(r.k)" :presence="cal.presence[r.k]" :max="5" @home="toggleHome(r.k, $event)" />
+            <PeopleStack :vac="vacPeople(r.k)" :presence="cal.presence[r.k]" :max="5" label @home="toggleHome(r.k, $event)" />
           </div>
           <div v-if="hasRt(r.k)" class="atodo"><TodoMarks :day="r.k" part="routines" block /></div>
           <div v-for="x in r.extras" :key="x.key" class="agcard" :style="{ background: x.color }"><b>{{ x.title }}</b><small>{{ x.sub }}</small></div>

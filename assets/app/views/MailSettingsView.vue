@@ -3,10 +3,11 @@ import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import Icon from '../components/Icon.vue'
 import MailRules from './MailRules.vue'
+import MailboxesView from './MailboxesView.vue'
 import { api, state } from '../api'
 import { accFace, loadAccounts, mail, type Account } from '../mail/store'
 
-// Postfächer und Signatur richtet der Admin ein; hier sieht man sie nur
+// Postfächer und Signatur richtet der Admin ein; hier sieht man sie nur. Bei Single richtet man sie hier selbst ein.
 const trusted = ref<{ id: number; address: string }[]>([])
 const admin = state.me.role === 'admin'
 onMounted(async () => { await loadAccounts(); trusted.value = await api('GET', '/api/mail/trust') })
@@ -19,6 +20,8 @@ function editSig() { sessionStorage.setItem('ws.boxes.tab', 'sig'); router.push(
 
 <template>
   <h2>E-Mail-Konten</h2>
+  <MailboxesView v-if="state.single" embedded />
+  <template v-else>
   <div class="group">
     <div v-for="a in mail.accounts" :key="a.id" class="prow">
       <span class="avatar" :style="accFace(a)">{{ a.name[0] }}</span>
@@ -34,6 +37,7 @@ function editSig() { sessionStorage.setItem('ws.boxes.tab', 'sig'); router.push(
       <div class="prow" :class="{ go: admin }" @click="admin && editSig()"><div class="w">Unter jeder Mail<small>{{ admin ? 'Gilt für alle deine Postfächer' : 'Festgelegt von deinem Admin, gilt für alle deine Postfächer' }}</small></div><template v-if="admin"><button type="button" class="btn">Ändern …</button><Icon name="next" class="chev" /></template></div>
       <div class="sigbody flat" :class="{ none: !signature() }">{{ signature() || 'Keine Signatur' }}</div>
     </div>
+  </template>
   </template>
   <MailRules />
   <div class="gt">Bilder immer laden</div>

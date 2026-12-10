@@ -33,6 +33,7 @@ final class CronRunner
         private readonly \App\Notes\NoteContent $notes,
         private readonly \App\Mail\MailRules $rules,
         private readonly \App\Calendar\Booking $booking,
+        private readonly \App\Calendar\PresenceHistory $presence,
         #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%kernel.cache_dir%')] private readonly string $cacheDir = '',
     ) {}
 
@@ -64,6 +65,7 @@ final class CronRunner
             // Aufräumen (schnell, jedes Mal)
             $this->cleanup($now, $ws->getRetentionYears());
             $this->booking->cleanup($now);
+            $this->presence->fixPast($now->setTime(0, 0));
             $done[] = 'aufgeräumt';
 
             // Postausgang erneut senden, dann ungelesene Mails je Konto zählen

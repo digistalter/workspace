@@ -145,7 +145,7 @@ final class CalendarTest extends WorkspaceTestCase
         self::assertSame([['id' => $ben->getId(), 'state' => 'off']], $r['presence'][$fri->format('Y-m-d')]['people']);
         // Sonntag arbeitet niemand: niemand steht als frei da
         self::assertSame([], $r['presence'][$tue->modify('+5 days')->format('Y-m-d')]['people']);
-        // Vergangene Tage lassen sich nicht ändern
+        // Tage vor Beginn der Geschichte lassen sich nicht ändern
         $this->api('POST', '/api/workplace', ['date' => (new \DateTimeImmutable('-3 days'))->format('Y-m-d'), 'place' => 'home']);
         self::assertSame(422, $this->httpStatus());
     }

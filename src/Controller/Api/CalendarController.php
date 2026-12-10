@@ -22,7 +22,7 @@ use Symfony\Component\Routing\Attribute\Route;
 #[Route('/api')]
 final class CalendarController extends ApiBase
 {
-    public function __construct(private readonly EntityManagerInterface $em, private readonly CalendarView $view, private readonly \App\Calendar\GuestInvites $invites) {}
+    public function __construct(private readonly EntityManagerInterface $em, private readonly CalendarView $view, private readonly \App\Calendar\GuestInvites $invites, private readonly \App\Calendar\PresenceHistory $history) {}
 
     /** Suche nach Einträgen: eigene, eingeladene und die sichtbaren der anderen; nächstes Vorkommen zuerst */
     #[Route('/search/events', methods: ['GET'])]
@@ -363,9 +363,10 @@ final class CalendarController extends ApiBase
         $me = $this->me();
         $b = $this->body($r);
         $day = $this->date((string) ($b['date'] ?? ''));
-        if (null === $day || $day < new \DateTimeImmutable('today')) {
+        if (null === $day || $day < $this->history->editableFrom()) {
             return $this->fail('Dieser Tag lässt sich nicht mehr ändern.');
         }
+        $past = $day < new \DateTimeImmutable('today');
         $wd = ((int) $day->format('N')) - 1;
         if (!\in_array($wd, $me->getWorkdays(), true) || Holidays::isHoliday($day, $this->view->state())) {
             return $this->fail('An diesem Tag ist kein Arbeitstag.');
@@ -373,7 +374,8 @@ final class CalendarController extends ApiBase
         $place = 'home' === ($b['place'] ?? '') ? 'home' : 'office';
         $fixed = \in_array($wd, $me->getHomeofficeDays(), true) ? 'home' : 'office';
         $row = $this->em->getRepository(Workplace::class)->findOneBy(['member' => $me, 'day' => $day]);
-        if ($place === $fixed) {
+        // Vergangene Tage stehen immer ausdrücklich da (festgeschrieben), künftige nur als Abweichung
+        if ($place === $fixed && !$past) {
             if ($row) {
                 $this->em->remove($row);
             }
@@ -398,6 +400,7 @@ final class CalendarController extends ApiBase
             'workdays' => $me->getWorkdays(), 'homeofficeDays' => $me->getHomeofficeDays(), 'color' => $me->getColor(),
             'workStart' => \App\Calendar\Booking::hm($me->getWorkStart()), 'workEnd' => \App\Calendar\Booking::hm($me->getWorkEnd()),
             'private' => $this->em->getRepository(Event::class)->count(['owner' => $me, 'private' => true]),
+            'homeYear' => $this->history->homeDaysThisYear($me),
             'others' => array_map(static fn (Member $m) => ['name' => $m->getName(), 'color' => $m->getColor(), 'details' => $m->isShowDetails()], $others),
         ]);
     }
@@ -416,6 +419,9 @@ final class CalendarController extends ApiBase
         }
         if (\array_key_exists('carryOver', $b)) {
             $me->setCarryOver(max(0.0, min(100.0, (float) str_replace(',', '.', (string) $b['carryOver']))));
+        }
+        if (isset($b['workdays']) || isset($b['homeofficeDays'])) {
+            $this->history->fixPast();
         }
         if (isset($b['workdays']) && \is_array($b['workdays'])) {
             $me->setWorkdays(array_values(array_filter(array_map('intval', $b['workdays']), static fn ($d) => $d >= 0 && $d <= 6)));

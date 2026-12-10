@@ -8,6 +8,8 @@ import { emptyServer, type Provider, type Server } from '../mail/server'
 
 // Alle Postfächer richtet der Admin ein: persönliche je Person (mit Signatur) und gemeinsame.
 // Eingeladene, die noch nicht angenommen haben, lassen sich schon vorbereiten; beim Annehmen geht alles auf sie über.
+// Single: eingebettet unter „E-Mail-Konten“, nur die eigenen Postfächer und die eigene Signatur
+const props = defineProps<{ embedded?: boolean }>()
 interface Box { id: number; name: string; address: string; error: string | null; server: Server }
 interface Personal extends Box { owner: number | null; invitation: number | null }
 interface Shared extends Box { displayName: string; avatar: string | null; members: number[]; invited: number[] }
@@ -16,11 +18,11 @@ const boxes = ref<Shared[]>([])
 const personal = ref<Personal[]>([])
 const people = ref<P[]>([])
 const load = async () => {
-  const [b, p, w] = await Promise.all([api<Shared[]>('GET', '/api/admin/shared'), api<Personal[]>('GET', '/api/admin/accounts'), api<{ members: any[]; invitations: any[] }>('GET', '/api/admin/workspace')])
+  const [b, p, w] = await Promise.all([props.embedded ? Promise.resolve([]) : api<Shared[]>('GET', '/api/admin/shared'), api<Personal[]>('GET', '/api/admin/accounts'), api<{ members: any[]; invitations: any[] }>('GET', '/api/admin/workspace')])
   boxes.value = b; personal.value = p
   people.value = [
-    ...w.members.map((m) => ({ key: 'm' + m.id, kind: 'm' as const, id: m.id, name: m.name, first: m.first, color: m.color, avatar: m.avatar, signature: m.signature ?? '' })),
-    ...w.invitations.filter((i) => !i.expired).map((i) => ({ key: 'i' + i.id, kind: 'i' as const, id: i.id, name: i.name, first: i.first, color: i.color, avatar: null, signature: i.signature ?? '' })),
+    ...w.members.filter((m) => !props.embedded || m.id === state.me.id).map((m) => ({ key: 'm' + m.id, kind: 'm' as const, id: m.id, name: m.name, first: m.first, color: m.color, avatar: m.avatar, signature: m.signature ?? '' })),
+    ...(props.embedded ? [] : w.invitations).filter((i) => !i.expired).map((i) => ({ key: 'i' + i.id, kind: 'i' as const, id: i.id, name: i.name, first: i.first, color: i.color, avatar: null, signature: i.signature ?? '' })),
   ]
 }
 onMounted(load)
@@ -46,7 +48,7 @@ async function savePersonal() {
   try {
     const body = { name: e.name, address: e.address, ...(e.server.imapHost ? e.server : {}), ...(e.password ? { password: e.password } : {}) }
     if (e.id) await api('PATCH', `${base(e.p)}/accounts/${e.id}`, body); else await api('POST', `${base(e.p)}/accounts`, body)
-    toast(e.id ? 'Gespeichert' : `Postfach für ${e.p.first} eingerichtet`); pe.value = null; load()
+    toast(e.id ? 'Gespeichert' : props.embedded ? 'Postfach eingerichtet' : `Postfach für ${e.p.first} eingerichtet`); pe.value = null; load()
   } catch (x: any) { e.error = x.message } finally { if (pe.value) pe.value.busy = false }
 }
 async function removePersonal() { const e = pe.value!; await api('DELETE', `${base(e.p)}/accounts/${e.id}`); toast('Entfernt'); pe.value = null; load() }
@@ -92,13 +94,13 @@ async function remove() { const e = ed.value!; await api('DELETE', `/api/admin/s
 </script>
 
 <template>
-  <div class="phead"><h2>Postfächer</h2>
+  <div v-if="!embedded" class="phead"><h2>Postfächer</h2>
     <div class="vseg"><button v-for="[k, label, n] in TABS" :key="k" type="button" :class="{ on: tab === k }" @click="setTab(k)">{{ label }}<span v-if="n" class="vcount">{{ n }}</span></button></div>
   </div>
 
-  <template v-if="tab === 'personal'">
+  <template v-if="embedded || tab === 'personal'">
     <template v-for="p in people" :key="p.key">
-      <div class="gt gtp"><span class="avatar sm" :style="avStyle(p)">{{ p.name[0] }}</span>{{ p.name }}<span v-if="p.kind === 'i'" class="pill">Eingeladen</span></div>
+      <div v-if="!embedded" class="gt gtp"><span class="avatar sm" :style="avStyle(p)">{{ p.name[0] }}</span>{{ p.name }}<span v-if="p.kind === 'i'" class="pill">Eingeladen</span></div>
       <div class="group">
         <div v-for="a in own(p)" :key="a.id" class="prow go" @click="openPersonal(p, a)">
           <Icon name="inbox" />
@@ -123,7 +125,16 @@ async function remove() { const e = ed.value!; await api('DELETE', `/api/admin/s
     <div class="prow"><div class="w"></div><button type="button" class="btn sug" @click="open()"><Icon name="plus" /> Gemeinsames Postfach einrichten …</button></div>
   </div>
 
-  <template v-else>
+  <template v-if="embedded">
+    <div v-for="p in people" :key="'s' + p.key" class="group sigcard" style="margin-top:22px">
+      <div class="prow go" @click="sig = { p, text: p.signature, busy: false }">
+        <div class="w">Signatur<small>Gilt für alle deine Postfächer</small></div>
+        <button type="button" class="btn">Ändern …</button><Icon name="next" class="chev" />
+      </div>
+      <div class="sigbody" :class="{ none: !p.signature }">{{ p.signature || 'Keine Signatur' }}</div>
+    </div>
+  </template>
+  <template v-else-if="tab === 'sig'">
     <p class="small muted" style="margin:0 2px 14px">Die Signatur gilt für alle Postfächer der Person, auch für gemeinsame.</p>
     <div v-for="p in people" :key="p.key" class="group sigcard">
       <div class="prow go" @click="sig = { p, text: p.signature, busy: false }">
@@ -136,21 +147,21 @@ async function remove() { const e = ed.value!; await api('DELETE', `/api/admin/s
   </template>
 
   <!-- Persönliches Postfach -->
-  <AppDialog v-if="pe && !pe.del" wide :title="pe.id ? pe.name + ' bearbeiten' : 'Postfach für ' + pe.p.first + ' einrichten'" :action="pe.id ? 'Speichern' : 'Einrichten'" :busy="pe.busy" :disabled="!pe.address || (!pe.id && !pe.password) || !!provider?.refused" @close="pe = null" @act="savePersonal">
+  <AppDialog v-if="pe && !pe.del" wide :title="pe.id ? pe.name + ' bearbeiten' : embedded ? 'Postfach einrichten' : 'Postfach für ' + pe.p.first + ' einrichten'" :action="pe.id ? 'Speichern' : 'Einrichten'" :busy="pe.busy" :disabled="!pe.address || (!pe.id && !pe.password) || !!provider?.refused" @close="pe = null" @act="savePersonal">
     <div v-if="pe.error" class="err">{{ pe.error }}</div>
     <div class="row2"><label class="field"><span>Name</span><input v-model="pe.name" class="inp" placeholder="z. B. Büro" /></label>
       <label class="field"><span>E-Mail-Adresse</span><input v-if="!pe.id" v-model="pe.address" class="inp" type="email" /><div v-else class="inp ro">{{ pe.address }}</div></label></div>
-    <label class="field"><span>Passwort des Postfachs</span><input v-model="pe.password" class="inp" type="password" autocomplete="new-password" :placeholder="pe.id ? 'Unverändert' : ''" /><small class="help">{{ pe.p.first }} sieht weder Passwort noch Servereinstellungen.</small></label>
+    <label class="field"><span>Passwort des Postfachs</span><input v-model="pe.password" class="inp" type="password" autocomplete="new-password" :placeholder="pe.id ? 'Unverändert' : ''" /><small v-if="!embedded" class="help">{{ pe.p.first }} sieht weder Passwort noch Servereinstellungen.</small></label>
     <ServerFields v-model="pe.server" v-model:provider="provider" :address="pe.address" :edit="!!pe.id" />
     <div v-if="pe.id" class="group" style="margin-top:14px"><div class="prow"><div class="w">Postfach entfernen<small>Die Mails beim Anbieter bleiben erhalten.</small></div><button type="button" class="btn dest" @click="pe.del = true">Entfernen …</button></div></div>
   </AppDialog>
-  <AppDialog v-if="pe?.del" :title="`„${pe.name}“ bei ${pe.p.first} entfernen?`" confirm danger action="Entfernen" @close="pe.del = false" @act="removePersonal">
-    <p style="margin:0">{{ pe.p.first }} kann das Postfach danach nicht mehr nutzen. Die Mails beim Anbieter bleiben erhalten.</p>
+  <AppDialog v-if="pe?.del" :title="embedded ? `„${pe.name}“ entfernen?` : `„${pe.name}“ bei ${pe.p.first} entfernen?`" confirm danger action="Entfernen" @close="pe.del = false" @act="removePersonal">
+    <p style="margin:0">{{ embedded ? 'Du kannst' : pe.p.first + ' kann' }} das Postfach danach nicht mehr nutzen. Die Mails beim Anbieter bleiben erhalten.</p>
   </AppDialog>
 
   <!-- Signatur -->
-  <AppDialog v-if="sig" :title="'Signatur von ' + sig.p.first" action="Speichern" :busy="sig.busy" @close="sig = null" @act="saveSig">
-    <label class="field" style="margin-bottom:0"><span>Signatur unter E-Mails</span><textarea v-model="sig.text" class="inp" rows="5" maxlength="4000"></textarea><small class="help">Gilt für alle Postfächer von {{ sig.p.first }}, auch für gemeinsame.</small></label>
+  <AppDialog v-if="sig" :title="embedded ? 'Signatur' : 'Signatur von ' + sig.p.first" action="Speichern" :busy="sig.busy" @close="sig = null" @act="saveSig">
+    <label class="field" style="margin-bottom:0"><span>Signatur unter E-Mails</span><textarea v-model="sig.text" class="inp" rows="5" maxlength="4000"></textarea><small class="help">{{ embedded ? 'Gilt für alle deine Postfächer.' : 'Gilt für alle Postfächer von ' + sig.p.first + ', auch für gemeinsame.' }}</small></label>
   </AppDialog>
 
   <!-- Gemeinsames Postfach -->

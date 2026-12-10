@@ -11,7 +11,10 @@ const admin = [
   { to: '/einstellungen/postfaecher', name: 'Postfächer', icon: 'inbox' },
   { to: '/einstellungen/status', name: 'Status & Sicherung', icon: 'status' },
 ]
-const groups = computed(() => [{ name: 'Für mich', items: mine }, ...(state.me.role === 'admin' ? [{ name: 'Administration', items: admin }] : [])])
+// Single: eine Liste ohne Überschrift, dazu „Workspace“; Postfächer richtet man unter „E-Mail-Konten“ selbst ein
+const groups = computed(() => (state.single
+  ? [{ name: '', items: mine }, { name: 'Workspace', items: admin.filter((n) => n.to !== '/einstellungen/postfaecher') }]
+  : [{ name: 'Für mich', items: mine }, ...(state.me.role === 'admin' ? [{ name: 'Administration', items: admin }] : [])]))
 
 // Handy: Übersicht als Liste, jede Seite mit Zurück-Pfeil. Am großen Bildschirm gibt es die Übersicht nicht.
 const mq = window.matchMedia('(max-width: 760px)')
@@ -33,14 +36,14 @@ const title = computed(() => (home.value ? 'Einstellungen' : (route.meta.title a
   <div class="content set">
     <div class="side">
       <template v-for="g in groups" :key="g.name">
-        <div class="sh"><span>{{ g.name }}</span></div>
+        <div v-if="g.name" class="sh"><span>{{ g.name }}</span></div>
         <RouterLink v-for="n in g.items" :key="n.to" :to="n.to" class="frow" :class="{ on: route.path === n.to }"><Icon :name="n.icon" /><span class="n">{{ n.name }}</span></RouterLink>
       </template>
     </div>
     <div class="page">
       <template v-if="home">
         <template v-for="(g, i) in groups" :key="g.name">
-          <div class="gt" :style="i === 0 ? { marginTop: 0 } : undefined">{{ g.name }}</div>
+          <div v-if="g.name" class="gt" :style="i === 0 ? { marginTop: 0 } : undefined">{{ g.name }}</div>
           <div class="group">
             <RouterLink v-for="n in g.items" :key="n.to" :to="n.to" class="prow go setlink"><Icon :name="n.icon" /><div class="w">{{ n.name }}</div><Icon name="next" class="chev" /></RouterLink>
           </div>

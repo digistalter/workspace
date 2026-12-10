@@ -35,10 +35,24 @@ final class AdminController extends ApiBase
 
         return new JsonResponse([
             'name' => $ws->getName(), 'accent' => $ws->getAccent(), 'accents' => \App\Service\Theme::PRESETS, 'themeCss' => \App\Service\Theme::css($ws->getAccent()), 'holidayState' => $ws->getHolidayState(), 'retentionYears' => $ws->getRetentionYears(),
-            'states' => WorkspaceSettings::STATES, 'colors' => Member::COLORS, 'maxPeople' => Member::MAX_PEOPLE,
+            'states' => WorkspaceSettings::STATES, 'colors' => Member::COLORS, 'maxPeople' => $ws->maxPeople(), 'single' => $ws->isSingle(),
             'members' => array_map(fn (Member $m) => $this->memberJson($m) + ['signature' => $m->getSignature()], $members),
             'invitations' => array_map(static fn (Invitation $i) => ['id' => $i->getId(), 'name' => $i->getName(), 'first' => explode(' ', $i->getName())[0], 'signature' => $i->getSignature(), 'color' => $i->getColor(), 'expiresAt' => $i->getExpiresAt()->format(DATE_ATOM), 'expired' => $i->isExpired()], $invites),
         ]);
+    }
+
+    /** Aus Single wird Team. Daten bleiben, wie sie sind; zurück geht es nicht. */
+    #[Route('/team', methods: ['POST'])]
+    public function becomeTeam(): JsonResponse
+    {
+        $ws = $this->settings();
+        if ($ws->isSingle()) {
+            $ws->becomeTeam();
+            $this->em->flush();
+            $this->audit->log($this->me(), 'workspace_team', '');
+        }
+
+        return $this->workspace();
     }
 
     #[Route('/settings', methods: ['PUT'])]
@@ -76,6 +90,9 @@ final class AdminController extends ApiBase
     #[Route('/invitations', methods: ['POST'])]
     public function invite(Request $req): JsonResponse
     {
+        if (null !== ($stop = $this->teamOnly())) {
+            return $stop;
+        }
         $b = $this->body($req);
         $name = trim((string) ($b['name'] ?? ''));
         $color = \in_array($b['color'] ?? '', Member::COLORS, true) ? (string) $b['color'] : Member::COLORS[1];
@@ -84,7 +101,7 @@ final class AdminController extends ApiBase
             return $this->fail('Bitte gib einen Namen ein.');
         }
         $used = $this->em->getRepository(Member::class)->count([]) + \count(array_filter($this->em->getRepository(Invitation::class)->findAll(), static fn (Invitation $i) => null === $i->getResetFor() && !$i->isExpired()));
-        if ($used >= Member::MAX_PEOPLE) {
+        if ($used >= $this->settings()->maxPeople()) {
             return $this->fail('Der Workspace ist voll.');
         }
         $token = Codes::token();
@@ -100,6 +117,9 @@ final class AdminController extends ApiBase
     #[Route('/invitations/{id}', methods: ['PATCH'], requirements: ['id' => '\d+'])]
     public function updateInvitation(int $id, Request $req): JsonResponse
     {
+        if (null !== ($stop = $this->teamOnly())) {
+            return $stop;
+        }
         $inv = $this->em->find(Invitation::class, $id) ?? throw $this->createNotFoundException();
         $b = $this->body($req);
         if (isset($b['signature'])) {

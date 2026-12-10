@@ -7,7 +7,7 @@ import { api, avStyle, state, toast, when } from '../api'
 
 interface M { id: number; name: string; first: string; login: string; color: string; role: 'admin' | 'user'; lastActive: string | null; avatar: string | null }
 interface Inv { id: number; name: string; color: string; expiresAt: string; expired: boolean }
-interface W { name: string; accent: string; accents: string[]; themeCss: string; holidayState: string; retentionYears: number; states: string[]; colors: string[]; maxPeople: number; members: M[]; invitations: Inv[] }
+interface W { single: boolean; name: string; accent: string; accents: string[]; themeCss: string; holidayState: string; retentionYears: number; states: string[]; colors: string[]; maxPeople: number; members: M[]; invitations: Inv[] }
 const w = ref<W | null>(null)
 const load = async () => { w.value = await api<W>('GET', '/api/admin/workspace') }
 onMounted(load)
@@ -56,6 +56,15 @@ async function doRemove() {
 }
 
 
+// Single → Team: einmalig und endgültig, bestätigt im Knopf selbst
+const teamAsk = ref(false)
+const teamBusy = ref(false)
+async function becomeTeam() {
+  teamBusy.value = true
+  try { w.value = await api<W>('POST', '/api/admin/team'); state.single = false; teamAsk.value = false; toast('Auf Team umgestellt') }
+  catch (e) { toast((e as Error).message) } finally { teamBusy.value = false }
+}
+
 // Farbe des Workspace: Vorschläge oder eigene Farbe; der Server sorgt für lesbare Abstufungen
 async function setAccent(c: string) {
   w.value = await api<W>('PUT', '/api/admin/settings', { accent: c })
@@ -73,7 +82,28 @@ async function setRetention(y: string) { w.value = await api<W>('PUT', '/api/adm
 
 <template>
   <h2>Workspace</h2>
-  <template v-if="w">
+  <template v-if="w && w.single">
+    <div class="group teamup">
+      <div class="prow go" @click="openEdit(w.members[0])">
+        <span class="avatar" :style="avStyle(w.members[0])">{{ w.members[0].name[0] }}</span>
+        <div class="w">Single<small>{{ w.members[0].name }} · {{ w.members[0].login }}</small></div>
+        <button class="btn" type="button">Bearbeiten</button><Icon name="next" class="chev" />
+      </div>
+      <div class="tup">
+        <p>Als Team kannst du bis zu 9 Personen einladen.</p>
+        <ul>
+          <li><Icon name="check" />Gemeinsame Postfächer mit Zuständigkeit</li>
+          <li><Icon name="check" />Notizen und Kontakte teilen</li>
+          <li><Icon name="check" />Aufgaben vergeben, Termine mit dem Team</li>
+          <li><Icon name="check" />Wer heute Urlaub hat oder im Homeoffice ist</li>
+        </ul>
+        <p>Deine Daten bleiben privat. Zurück zu Single geht danach nicht mehr.</p>
+        <div v-if="teamAsk" class="tbtns"><button class="btn" type="button" @click="teamAsk = false">Abbrechen</button><button class="btn sug" type="button" :disabled="teamBusy" @click="becomeTeam">Endgültig umstellen</button></div>
+        <button v-else class="btn sug tone" type="button" @click="teamAsk = true"><Icon name="people" /> Team einrichten</button>
+      </div>
+    </div>
+  </template>
+  <template v-if="w && !w.single">
     <div class="seats">
       <i v-for="n in w.maxPeople" :key="n" :class="n <= w.members.length ? 'on' : n <= used ? 'inv' : ''"></i>
       <span><b>{{ used }} von {{ w.maxPeople }}</b> Plätzen belegt<template v-if="w.invitations.length"> · {{ w.invitations.length }} eingeladen</template></span>
@@ -96,6 +126,8 @@ async function setRetention(y: string) { w.value = await api<W>('PUT', '/api/adm
         <button class="btn sug" type="button" :disabled="full" @click="openInvite"><Icon name="plus" /> Nutzer einladen …</button>
       </div>
     </div>
+  </template>
+  <template v-if="w">
     <div class="gt">Farbe</div>
     <div class="group"><div class="prow wrapm"><div class="w">Farbe des Workspace<small>Für Buttons und Markierungen</small></div>
       <div class="accents">
@@ -127,10 +159,10 @@ async function setRetention(y: string) { w.value = await api<W>('PUT', '/api/adm
     <div v-if="edit.error" class="err">{{ edit.error }}</div>
     <div class="row2"><label class="field"><span>Name</span><input v-model="edit.name" class="inp" maxlength="80"></label>
       <div class="field"><span>Farbe im Kalender</span><Swatches v-model="edit.color" :colors="w!.colors" /></div></div>
-    <div class="field"><span>Rolle</span><div class="vseg"><button type="button" :class="{ on: edit.role === 'user' }" :disabled="onlyAdmin" @click="edit.role = 'user'">Mitglied</button><button type="button" :class="{ on: edit.role === 'admin' }" @click="edit.role = 'admin'">Admin</button></div>
+    <div v-if="!w!.single" class="field"><span>Rolle</span><div class="vseg"><button type="button" :class="{ on: edit.role === 'user' }" :disabled="onlyAdmin" @click="edit.role = 'user'">Mitglied</button><button type="button" :class="{ on: edit.role === 'admin' }" @click="edit.role = 'admin'">Admin</button></div>
       <small v-if="onlyAdmin" class="help">{{ edit.m.first }} ist der einzige Admin. Mach zuerst jemand anderen zum Admin.</small></div>
-    <div class="gt">Zugang</div>
-    <div class="group">
+    <div v-if="!w!.single" class="gt">Zugang</div>
+    <div v-if="!w!.single" class="group">
       <div class="prow"><div class="w">Zugang zurücksetzen<small>{{ edit.m.first }} bekommt einen neuen Link, um Passwort und Zwei-Faktor neu einzurichten. Die Daten bleiben erhalten.</small></div><button class="btn" type="button" @click="edit.confirm = 'reset'">Zurücksetzen …</button></div>
       <div v-if="edit.m.id !== state.me.id" class="prow"><div class="w">Nutzer entfernen<small>{{ onlyAdmin ? 'Der einzige Admin kann nicht entfernt werden.' : edit.m.first + ' kann sich danach nicht mehr anmelden.' }}</small></div><button class="btn dest" type="button" :disabled="onlyAdmin" @click="askRemove">Entfernen …</button></div>
     </div>

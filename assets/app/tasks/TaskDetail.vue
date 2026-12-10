@@ -155,6 +155,7 @@ function logText(e: TaskLog): string {
     case 'note': return 'Notiz angehängt'
   }
 }
+const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1)
 function logWhen(at: string): string {
   const d = new Date(at), today = ymd(new Date()), day = ymd(d)
   const y = new Date(); y.setDate(y.getDate() - 1)
@@ -201,7 +202,7 @@ async function remove() {
             </div>
           </span>
         </div>
-        <div class="pg">
+        <div v-if="!state.single" class="pg">
           <div class="pl">Zuständig</div>
           <span class="pvw" @click.stop>
             <button type="button" class="pv" :disabled="!t || !canSchedule || t.mode === 'routine'" @click="menu = menu === 'who' ? null : 'who'"><i class="tav" :style="avStyle(member(t?.assignee ?? assignee))">{{ member(t?.assignee ?? assignee)?.name[0] }}</i>{{ (t?.assignee ?? assignee) === state.me.id ? member(state.me.id)?.first + ' (du)' : member(t?.assignee ?? assignee)?.first }}</button>
@@ -232,7 +233,7 @@ async function remove() {
             <textarea v-if="canEdit" class="tsin" rows="1" :value="x.t" maxlength="200" @keydown.enter.prevent="($event.target as HTMLTextAreaElement).blur()" @input="fitEl($event.target as HTMLTextAreaElement)" @change="renameStep(i, $event)"></textarea>
             <span v-else class="tsin">{{ x.t }}</span>
             <span v-if="!x.done && stepWhen(i)" class="swhen"><Icon name="cal" />{{ stepWhen(i) }}</span>
-            <span v-if="t.mode !== 'routine'" class="pvw" @click.stop>
+            <span v-if="t.mode !== 'routine' && !state.single" class="pvw" @click.stop>
               <button type="button" class="twho2" :class="{ set: !!stepWho(x) }" :disabled="!canEdit" :title="stepWho(x) ? member(stepWho(x)!)?.first : 'Person'" @click="menu = menu === i ? null : i">
                 <i v-if="stepWho(x)" class="tav" :style="avStyle(member(stepWho(x)!))">{{ member(stepWho(x)!)?.name[0] }}</i><Icon v-else name="user" />
               </button>
@@ -266,7 +267,7 @@ async function remove() {
 
       <div v-if="t && t.log.length" class="tdlog">
         <div class="pl">Verlauf</div>
-        <p v-for="(e, k) in t.log.slice(0, 8)" :key="k"><i class="tav" :style="avStyle(member(e.by ?? 0))">{{ member(e.by ?? 0)?.name[0] }}</i><span>{{ logText(e) }} · {{ logWhen(e.at) }}</span></p>
+        <p v-for="(e, k) in t.log.slice(0, 8)" :key="k"><i v-if="!state.single" class="tav" :style="avStyle(member(e.by ?? 0))">{{ member(e.by ?? 0)?.name[0] }}</i><span>{{ state.single ? cap(logText(e)) : logText(e) }} · {{ logWhen(e.at) }}</span></p>
       </div>
     </div>
   </div>

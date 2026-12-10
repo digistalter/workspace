@@ -5,12 +5,19 @@ declare(strict_types=1);
 namespace App\Controller\Api;
 
 use App\Entity\Member;
+use App\Entity\WorkspaceSettings;
+use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 
 abstract class ApiBase extends AbstractController
 {
+    public static function getSubscribedServices(): array
+    {
+        return parent::getSubscribedServices() + [EntityManagerInterface::class => EntityManagerInterface::class];
+    }
+
     protected function me(): Member
     {
         $u = $this->getUser();
@@ -19,6 +26,25 @@ abstract class ApiBase extends AbstractController
         }
 
         return $u;
+    }
+
+    protected function workspaceSettings(): WorkspaceSettings
+    {
+        /** @var EntityManagerInterface $em */
+        $em = $this->container->get(EntityManagerInterface::class);
+
+        return $em->find(WorkspaceSettings::class, 1) ?? new WorkspaceSettings();
+    }
+
+    protected function isSingle(): bool
+    {
+        return $this->workspaceSettings()->isSingle();
+    }
+
+    /** Team-Funktionen gibt es bei Single nicht */
+    protected function teamOnly(): ?JsonResponse
+    {
+        return $this->isSingle() ? $this->fail('Nur im Team möglich.', 409) : null;
     }
 
     /** @return array<string, mixed> */

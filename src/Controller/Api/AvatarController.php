@@ -51,6 +51,9 @@ final class AvatarController extends ApiBase
     #[Route('/api/admin/shared/{id}/avatar', methods: ['POST'], requirements: ['id' => '\d+'])]
     public function uploadBox(int $id, Request $req): JsonResponse
     {
+        if (null !== ($stop = $this->teamOnly())) {
+            return $stop;
+        }
         $box = $this->box($id);
         $data = (string) ($this->body($req)['image'] ?? '');
         if (!preg_match('#^data:image/jpeg;base64,([A-Za-z0-9+/=]+)$#', $data, $m)) {
@@ -69,6 +72,9 @@ final class AvatarController extends ApiBase
     #[Route('/api/admin/shared/{id}/avatar', methods: ['DELETE'], requirements: ['id' => '\d+'])]
     public function removeBox(int $id): JsonResponse
     {
+        if (null !== ($stop = $this->teamOnly())) {
+            return $stop;
+        }
         $box = $this->box($id);
         $this->avatars->remove($box);
         $this->em->flush();

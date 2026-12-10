@@ -3,7 +3,7 @@ import { reactive } from 'vue'
 // Gemeinsamer Zustand: angemeldete Person, Hinweise unten (Toast)
 export interface Me { id: number; name: string; first: string; login: string; color: string; avatar: string | null; role: 'admin' | 'user'; tourSeen: boolean }
 const boot = JSON.parse(document.getElementById('boot')?.textContent || '{}')
-export const state = reactive({ me: boot.me as Me, workspace: boot.workspace as string, toast: null as null | { text: string; undo?: () => void }, offline: false, tour: null as number | null })
+export const state = reactive({ me: boot.me as Me, workspace: boot.workspace as string, single: !!boot.single as boolean, toast: null as null | { text: string; undo?: () => void }, offline: false, tour: null as number | null })
 
 let toastTimer = 0
 export function toast(text: string, undo?: () => void) {

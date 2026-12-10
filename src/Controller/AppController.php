@@ -25,6 +25,7 @@ final class AppController extends AbstractController
         return $this->render('app.html.twig', [
             'boot' => [
                 'workspace' => $ws?->getName() ?? 'Workspace',
+                'single' => (bool) $ws?->isSingle(),
                 'me' => ['id' => $me->getId(), 'name' => $me->getName(), 'first' => $me->getFirstName(), 'login' => $me->getLogin(), 'color' => $me->getColor(), 'avatar' => $me->getAvatar(), 'role' => $me->getRole(), 'tourSeen' => $me->isTourSeen()],
             ],
         ]);

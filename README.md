@@ -1,8 +1,8 @@
 # Workspace
 
-**E-Mail, Kalender, Kontakte und Notizen für kleine Teams. Auf deinem eigenen Webspace, ohne fremde Cloud.**
+**E-Mail, Kalender, Kontakte und Notizen für dich allein oder für kleine Teams. Auf deinem eigenen Webspace, ohne fremde Cloud.**
 
-Workspace ist für Teams bis etwa 10 Personen gedacht: kleine Firmen, Büros, Praxen, Vereine. Alles läuft auf einem ganz normalen Webspace, wie ihn fast jeder Anbieter für ein paar Euro im Monat anbietet. Deine Daten bleiben bei dir.
+Workspace gibt es in zwei Varianten: **Single** für eine Person, etwa Selbstständige, und **Team** für bis zu 10 Personen: kleine Firmen, Büros, Praxen, Vereine. Aus Single kannst du später jederzeit ein Team machen. Alles läuft auf einem ganz normalen Webspace, wie ihn fast jeder Anbieter für ein paar Euro im Monat anbietet. Deine Daten bleiben bei dir.
 
 Du nutzt den Workspace im Browser oder installierst ihn als App auf Handy, Tablet und Computer.
 
@@ -60,12 +60,12 @@ Team einladen, Farbe wählen, Postfächer einrichten
 - Gemeinsame Termine, Serien, Reisezeit, Erinnerungen
 - Gäste per E-Mail einladen, mit Antwort-Links und Kalenderdatei für Outlook, Gmail und Apple
 - **Terminlinks:** Kundinnen und Kunden buchen sich selbst einen freien Termin, per Video, Rückruf oder vor Ort
-- Urlaub mit Resturlaub, Homeoffice-Tage, Feiertage je Bundesland, Geburtstage
+- Urlaub mit Resturlaub, Homeoffice-Tage mit Zähler fürs Jahr (auch nachträglich), Feiertage je Bundesland, Geburtstage
 - Aufgaben aus der Seitenleiste in die Woche ziehen und als Arbeitsblock einplanen
 - Fremde Kalender abonnieren (iCalendar-Links)
 
 **Aufgaben**
-- Eigener Bereich: Meine, Vergeben, Routinen, Erledigt und ein Blick aufs Team
+- Eigener Bereich: Meine, Vergeben, Routinen, Erledigt und ein Blick aufs Team (bei Single: Offen, Routinen, Erledigt)
 - Schritte, Beschreibung, angehängte Notizen und Verlauf je Aufgabe
 - Fällig, Zuständig und Einplanen direkt neben der Aufgabe, mit Vorschlag für die nächste freie Zeit
 
@@ -102,7 +102,7 @@ Die Installation dauert etwa 30 Minuten. Du brauchst dafür keine Programmierken
 ### Schritt 1: Paket herunterladen
 
 Öffne rechts auf dieser Seite **Releases** und lade bei der neuesten Version die Datei
-**`workspace-1.0.10-neuinstallation.zip`** herunter.
+**`workspace-1.1.0-neuinstallation.zip`** herunter.
 
 > ⚠️ Nimm **nicht** den grünen Knopf „Code → Download ZIP“. Darin fehlen wichtige Teile, und die Installation funktioniert damit nicht.
 
@@ -151,11 +151,12 @@ Danach führt dich der Assistent durch alles Weitere:
 
 1. **Webspace prüfen:** Der Workspace schaut, ob alles passt. Wenn etwas fehlt, steht dort, was du im Kundenmenü ändern musst.
 2. **Datenbank:** Hier trägst du die Daten aus Schritt 4 ein.
-3. **Feiertage:** dein Bundesland, damit die richtigen Feiertage im Kalender stehen
-4. **Dein Zugang:** Name, Benutzername und Passwort (mindestens 12 Zeichen). Du bist danach Admin.
-5. **Zweiter Faktor:** Scanne den QR-Code mit deiner Authenticator-App und gib den Code ein.
-6. **Notfallcodes:** Drucke sie aus oder lade sie herunter und bewahre sie sicher auf. Damit kommst du rein, falls dein Handy weg ist.
-7. **Automatische Aufgaben:** siehe nächster Schritt
+3. **Wer nutzt den Workspace?** **Single** nur für dich oder **Team** für bis zu 10 Personen. Aus Single kannst du später ein Team machen, umgekehrt geht es nicht.
+4. **Feiertage:** dein Bundesland, damit die richtigen Feiertage im Kalender stehen
+5. **Dein Zugang:** Name, Benutzername und Passwort (mindestens 12 Zeichen). Im Team bist du danach Admin.
+6. **Zweiter Faktor:** Scanne den QR-Code mit deiner Authenticator-App und gib den Code ein.
+7. **Notfallcodes:** Drucke sie aus oder lade sie herunter und bewahre sie sicher auf. Damit kommst du rein, falls dein Handy weg ist.
+8. **Automatische Aufgaben:** siehe nächster Schritt
 
 ### Schritt 6: Cronjob einrichten
 
@@ -181,8 +182,8 @@ Lösche per FTP die Datei **`installationscode.txt`** im Ordner `workspace`.
 
 ## Die ersten Schritte im Workspace
 
-- **Team einladen:** Einstellungen › Workspace › Nutzer einladen. Du bekommst einen Einladungslink, den du per Mail oder Messenger weitergibst.
-- **E-Mail verbinden:** eigene Konten unter Einstellungen › E-Mail-Konten, gemeinsame Postfächer wie info@ unter Einstellungen › Postfächer. Bekannte Anbieter erkennt der Workspace an der Adresse, du brauchst meist nur das Passwort.
+- **Team einladen:** Einstellungen › Workspace › Nutzer einladen. Du bekommst einen Einladungslink, den du per Mail oder Messenger weitergibst. Bei Single machst du dort zuerst mit „Team einrichten“ ein Team daraus.
+- **E-Mail verbinden:** bei Single unter Einstellungen › E-Mail-Konten, im Team unter Einstellungen › Postfächer (auch gemeinsame wie info@). Bekannte Anbieter erkennt der Workspace an der Adresse, du brauchst meist nur das Passwort.
 - **Als App installieren:** Einstellungen › App. Auf dem iPhone über „Teilen › Zum Home-Bildschirm“.
 - **Status prüfen:** Einstellungen › Status & Sicherung zeigt, ob Cronjob und Sicherung laufen.
 

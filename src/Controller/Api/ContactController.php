@@ -71,7 +71,7 @@ final class ContactController extends ApiBase
         if (null !== $this->contacts->find($me, $addr, false)) {
             return $this->fail('Diesen Kontakt gibt es schon.');
         }
-        $shared = !empty($b['shared']);
+        $shared = !empty($b['shared']) && !$this->isSingle();
         $c = $this->contacts->find($me, $addr, $shared, true) ?? new Contact($shared ? null : $me, $addr, (string) ($b['name'] ?? ''));
         $c->setDeleted(false);
         foreach (Contact::FIELDS as $f) {
@@ -101,7 +101,7 @@ final class ContactController extends ApiBase
             $c->setBirthdayFor($me, (bool) $b['bdayShow']);
         }
         // Teilen: gibt es die Adresse schon gemeinsam, erst zusammenführen
-        if (!empty($b['shared']) && !$c->isShared()) {
+        if (!empty($b['shared']) && !$c->isShared() && !$this->isSingle()) {
             if (null !== ($s = $this->contacts->find($me, $c->getAddress(), true))) {
                 return $this->conflict($s, $me);
             }
