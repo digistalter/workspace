@@ -13,7 +13,6 @@ import { bk, kindOf, leftText, loadLinks, newLink, startText } from './bookings'
 import EventDialog from './EventDialog.vue'
 import EventPopover from './EventPopover.vue'
 import MonthView from './MonthView.vue'
-import TaskList from './TaskList.vue'
 import WeekView from './WeekView.vue'
 import { addDays, agendaStart, ARTEN, cal, dez, load, MONTHS, parse, saveVis, startOfWeek, ymd } from './store'
 
@@ -61,8 +60,6 @@ async function allowNotify() { await Notification.requestPermission(); askNotify
 function laterNotify() { pref.set('ws.notify.later', '1'); askNotify.value = false }
 
 // Seitenleiste: Kalender (kleiner Monat, Arten, Personen) oder Aufgaben zum Einplanen
-const sideMode = ref<'cal' | 'tasks'>(pref.get('ws.cal.side') === 'tasks' ? 'tasks' : 'cal')
-function setSide(m: 'cal' | 'tasks') { sideMode.value = m; pref.set('ws.cal.side', m) }
 function fab() {
   cal.edit = { isNew: true, kind: 'event', title: '', start: ymd(new Date()) + 'T09:00', end: ymd(new Date()) + 'T10:00' }
 }
@@ -117,10 +114,7 @@ onMounted(async () => { try { const r = await api<{ refreshed: number }>('POST',
   </div>
   <div class="content cal">
     <div v-if="sideOpen" class="drawerscrim calscrim" @click="sideOpen = false"></div>
-    <div class="side calside" :class="{ open: sideOpen, tside: sideMode === 'tasks' }">
-      <div class="sideseg"><span class="vseg"><button type="button" :class="{ on: sideMode === 'cal' }" @click="setSide('cal')">Kalender</button><button type="button" :class="{ on: sideMode === 'tasks' }" @click="setSide('tasks')">Aufgaben</button></span></div>
-      <TaskList v-if="sideMode === 'tasks'" />
-      <template v-else>
+    <div class="side calside" :class="{ open: sideOpen }">
       <div class="mini">
         <div class="mt"><IconButton icon="prev" title="Voriger Monat" @click="miniStep(-1)" /><span>{{ MONTHS[miniMonth.getMonth()] }} {{ miniMonth.getFullYear() }}</span><IconButton icon="next" title="Nächster Monat" @click="miniStep(1)" /></div>
         <div class="g">
@@ -150,7 +144,6 @@ onMounted(async () => { try { const r = await api<{ refreshed: number }>('POST',
       <div class="sh"><span style="flex:1">Terminlinks</span><span class="tbwrap"><IconButton icon="plus" title="Terminlink erstellen" class="sm" @click="newLink()" /></span></div>
       <div v-for="l in bk.open" :key="l.id" class="crow bkrow" @click="bk.show = l"><Icon :name="kindOf(l.kind).icon" /><span class="n">{{ l.title || 'Termin' }}<small>{{ leftText(l) }}</small></span></div>
       <div v-for="l in bk.booked" :key="l.id" class="crow bkrow" @click="openBooked(l.start)"><Icon name="check" /><span class="n">{{ l.title || 'Termin' }}<small>{{ l.guest }} · {{ startText(l) }}</small></span></div>
-      </template>
     </div>
     <AgendaView v-if="narrow" />
     <WeekView v-else-if="cal.view === 'week'" />

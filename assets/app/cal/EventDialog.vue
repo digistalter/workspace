@@ -33,19 +33,16 @@ const f = reactive({
   private: !!src.private,
   free: !!src.free,
   tasks: (src.tasks ?? []).map((t) => ({ ...t })),
-  newTask: '',
   halfStart: !!src.halfStart,
   halfEnd: !!src.halfEnd,
 })
 // Arbeitsblock: an welcher Aufgabe, mit welchen Unteraufgaben (null = alle)
 const taskId = ref<number>(src.taskId ?? 0)
 const pickedItems = ref<number[] | null>(src.taskItems ?? null)
-const newItems = ref<string[]>([])
-const newItem = ref('')
 if (!tk.loaded) loadTasks()
 const myTasks = computed(() => tk.list.filter((t) => isMine(t) && (!t.done || t.mode === 'routine' || t.id === taskId.value)))
 const chosen = computed(() => tk.list.find((t) => t.id === taskId.value) ?? null)
-watch(taskId, (v, o) => { if (o !== undefined && v !== o) { pickedItems.value = chosen.value ? openIdx(chosen.value) : null; newItems.value = [] } })
+watch(taskId, (v, o) => { if (o !== undefined && v !== o) { pickedItems.value = chosen.value ? openIdx(chosen.value) : null} })
 // Beim Einplanen: alle offenen Unteraufgaben, die mir gehören
 function openIdx(t: NonNullable<typeof chosen.value>): number[] | null {
   const idx = t.items.map((x, i) => ({ x, i })).filter(({ x }) => !x.done && (x.who == null || x.who === state.me.id)).map(({ i }) => i)
@@ -59,7 +56,6 @@ function togglePick(i: number) {
   const next = cur.includes(i) ? cur.filter((k) => k !== i) : [...cur, i].sort((a, b) => a - b)
   pickedItems.value = next.length === all.length ? null : next
 }
-function addNewItem() { const t = newItem.value.trim(); if (t) { newItems.value.push(t); newItem.value = '' } }
 
 const busy = ref(false)
 const error = ref('')
@@ -84,7 +80,6 @@ const thisYear = computed(() => {
 })
 const left = computed(() => (vac.value?.summary.total == null ? null : vac.value.summary.total - vac.value.summary.used))
 
-function addTask() { if (f.newTask.trim()) { f.tasks.push({ t: f.newTask.trim(), done: false }); f.newTask = '' } }
 function toggleWith(id: number) { f.with = f.with.includes(id) ? f.with.filter((x) => x !== id) : [...f.with, id] }
 function setKind(k: 'event' | 'task' | 'vac') {
   f.kind = k
@@ -163,8 +158,8 @@ async function save() {
     body.guestAccount = f.guestAccount
   }
   if (f.kind === 'task') {
-    if (taskId.value) { addNewItem(); body.taskId = taskId.value; body.items = pickedItems.value; body.newItems = newItems.value; delete body.title }
-    else { addTask(); body.tasks = f.tasks }
+    if (taskId.value) { body.taskId = taskId.value; body.items = pickedItems.value; delete body.title }
+    else body.tasks = f.tasks
   }
   if (f.kind === 'vac') { body.halfStart = f.halfStart; body.halfEnd = f.halfEnd; if (override.value != null) body.vacationOverride = override.value }
   busy.value = true
@@ -176,22 +171,17 @@ async function save() {
     load()
   } catch (e) { error.value = (e as Error).message; busy.value = false }
 }
-// Routinen: Vorlagen für Aufgaben übernehmen Titel, Dauer und Unteraufgaben
-interface Routine { id: number; name: string; minutes: number; tasks: string[] }
-const routines = ref<Routine[]>([])
-const routineId = ref<number | ''>('')
-if (isNew) api<Routine[]>('GET', '/api/routines').then((r) => { routines.value = r }).catch(() => {})
-const durText = dur
-watch(routineId, (id) => {
-  const r = routines.value.find((x) => x.id === id)
-  if (!r) return
-  f.title = r.name
-  f.tasks = r.tasks.map((t) => ({ t, done: false }))
-  if (!f.allDay) { const e = new Date(parse(`${f.startDate}T${f.startTime}`).getTime() + r.minutes * 60000); f.endDate = ymd(e); f.endTime = local(e).slice(11) }
-})
 const kinds = (['event', 'task', 'vac'] as const).map((k) => ({ k, ...ARTEN[k] }))
 const endMin = computed(() => f.startDate)
 watch(() => f.startDate, (v, o) => { if (f.endDate < v || f.endDate === o) f.endDate = v })
+// Neue Beginnzeit: das Ende wandert mit, die Dauer bleibt
+watch(() => f.startTime, (v, o) => {
+  if (!v || !o || f.allDay) return
+  const was = parse(`${f.startDate}T${o}`).getTime(), end = parse(`${f.endDate}T${f.endTime}`).getTime()
+  if (end < was) return
+  const n = local(new Date(parse(`${f.startDate}T${v}`).getTime() + end - was))
+  f.endDate = n.slice(0, 10); f.endTime = n.slice(11, 16)
+})
 </script>
 
 <template>
@@ -218,7 +208,6 @@ watch(() => f.startDate, (v, o) => { if (f.endDate < v || f.endDate === o) f.end
 
     <template v-else>
       <label v-if="f.kind === 'task'" class="field"><span>Aufgabe</span><select v-model="taskId" class="inp"><option :value="0">Neue Aufgabe</option><option v-for="t in myTasks" :key="t.id" :value="t.id">{{ t.title }}</option></select></label>
-      <label v-if="isNew && f.kind === 'task' && !taskId && routines.length" class="field"><span>Vorlage</span><select v-model="routineId" class="inp"><option value="">Keine</option><option v-for="r in routines" :key="r.id" :value="r.id">{{ r.name }} · {{ durText(r.minutes) }}{{ r.tasks.length ? ' · ' + r.tasks.length + (r.tasks.length === 1 ? ' Unteraufgabe' : ' Unteraufgaben') : '' }}</option></select></label>
       <label v-if="f.kind !== 'task' || !taskId" class="field"><span>Titel</span><input v-model="f.title" class="inp" maxlength="200" autofocus></label>
       <label v-if="f.kind === 'event'" class="chk"><button type="button" class="sw" :class="{ on: f.allDay }" @click="f.allDay = !f.allDay"></button> Ganztägig</label>
       <div :class="f.allDay ? 'row2' : ''">
@@ -228,14 +217,6 @@ watch(() => f.startDate, (v, o) => { if (f.endDate < v || f.endDate === o) f.end
       <div v-if="f.kind === 'task' && chosen" class="field"><span>In diesem Block</span>
         <div class="subt">
           <button v-for="(x, i) in chosen.items" :key="i" type="button" class="titem" :class="{ done: x.done }" @click="togglePick(i)"><span class="cb" :class="{ on: isPicked(i) }"><Icon name="check" /></span><span style="flex:1">{{ x.t }}</span><i v-if="x.who && x.who !== state.me.id" class="av" :style="avStyle(cal.members.find((m) => m.id === x.who))">{{ cal.members.find((m) => m.id === x.who)?.name[0] }}</i></button>
-          <div v-for="(t, i) in newItems" :key="'n' + i" class="titem"><span class="cb on"><Icon name="check" /></span><span style="flex:1">{{ t }}</span><button type="button" class="ib sm" title="Entfernen" @click="newItems.splice(i, 1)"><Icon name="x" /></button></div>
-          <input v-model="newItem" class="inp" placeholder="Unteraufgabe hinzufügen" @keydown.enter.prevent="addNewItem">
-        </div>
-      </div>
-      <div v-if="f.kind === 'task' && !taskId" class="field"><span>Unteraufgaben</span>
-        <div class="subt">
-          <div v-for="(t, i) in f.tasks" :key="i" class="titem"><span class="cb" :class="{ on: t.done }"><Icon name="check" /></span><span style="flex:1">{{ t.t }}</span><button type="button" class="ib sm" title="Entfernen" @click="f.tasks.splice(i, 1)"><Icon name="x" /></button></div>
-          <input v-model="f.newTask" class="inp" placeholder="Unteraufgabe hinzufügen" @keydown.enter.prevent="addTask">
         </div>
       </div>
       <div v-if="f.kind === 'event'" class="field gfield"><span>Einladen</span>

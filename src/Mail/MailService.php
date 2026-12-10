@@ -182,11 +182,15 @@ final class MailService
             $dsn .= '?auto_tls=false';
         }
         (new Mailer(Transport::fromDsn($dsn)))->send($email);
-        // Gesendete Mail im Postfach ablegen (Gmail macht das selbst)
+        // Gesendete Mail im Postfach ablegen (Gmail macht das selbst). Klappt das nicht, ist sie trotzdem verschickt
+        // und darf nicht im Postausgang landen, sonst ginge sie ein zweites Mal raus.
         if (!str_contains($a->getSmtpHost(), 'gmail.com')) {
-            $sent = $this->special($a, 'se');
-            if (null !== $sent) {
-                $this->imap->append($a, $sent, $email->toString(), true);
+            try {
+                $sent = $this->special($a, 'se');
+                if (null !== $sent) {
+                    $this->imap->append($a, $sent, $email->toString(), true);
+                }
+            } catch (\Throwable) {
             }
         }
     }
@@ -217,7 +221,9 @@ final class MailService
         $dsn = \sprintf('%s://%s:%s@%s:%d', $scheme, rawurlencode($a->getLogin()), rawurlencode($a->getPassword()), $a->getSmtpHost(), $a->getSmtpPort());
         $transport = Transport::fromDsn($dsn);
         $msg = new \Symfony\Component\Mime\RawMessage($raw);
-        preg_match_all('/^(?:To|Cc|Bcc):\s*(.*)$/mi', (string) strstr($raw, "\r\n\r\n", true), $mm);
+        // Kopfzeilen entfalten: lange To-Zeilen gehen über mehrere Zeilen
+        $head = (string) preg_replace("/\r?\n[ \t]+/", ' ', (string) strstr($raw, "\r\n\r\n", true));
+        preg_match_all('/^(?:To|Cc|Bcc):\s*(.*)$/mi', $head, $mm);
         $rcpt = [];
         foreach ($mm[1] as $line) {
             foreach (explode(',', $line) as $p) {

@@ -127,6 +127,8 @@ const people = computed(() => [...cal.members].sort((a, b) => Number(b.id === st
 async function setDue(ev: Event) { const v = (ev.target as HTMLInputElement).value; if (v) { menu.value = null; await patch({ mode: 'due', due: v }) } }
 async function setOpen() { menu.value = null; await patch({ mode: 'open' }) }
 async function setRoutine(r: 'daily' | 'weekly' | 'monthly') { menu.value = null; await patch({ mode: 'routine', rhythm: r, rday: r === 'weekly' ? (new Date().getDay() + 6) % 7 : r === 'monthly' ? new Date().getDate() : null }) }
+/** Person am Schritt: eingetragen oder, wenn jemand anderes zuständig ist, die zuständige Person */
+const stepWho = (x: { who: number | null }) => x.who ?? (t.value && t.value.assignee !== state.me.id ? t.value.assignee : null)
 async function setAssignee(id: number) { menu.value = null; await patch({ assignee: id }) }
 const dueLabel = computed(() => (!t.value ? 'Ohne Datum' : t.value.mode === 'open' ? 'Ohne Datum' : t.value.mode === 'routine' ? when(t.value) : short(t.value.due!)))
 
@@ -216,7 +218,7 @@ async function remove() {
           <div class="pl">Eingeplant</div>
           <div class="pblocks">
             <button v-for="b in t.blocks" :key="b.id" type="button" class="blkc" @click="showBlock(b.start)"><span class="bl"></span><span class="w"><b>{{ b.repeat ? 'Serie' : blockLabel(b) }}</b><small v-if="blockSteps(b)">{{ blockSteps(b) }}</small></span></button>
-            <div v-if="mineToDo && slot" class="freec"><Icon name="clock" /><span>Frei: {{ slotText }}</span><button type="button" class="btn" @click="plan">Einplanen</button></div>
+            <div v-if="mineToDo && slot && !t.planned" class="freec"><Icon name="clock" /><span>Frei: {{ slotText }}</span><button type="button" class="btn" @click="plan">Einplanen</button></div>
           </div>
         </div>
       </aside>
@@ -231,8 +233,8 @@ async function remove() {
             <span v-else class="tsin">{{ x.t }}</span>
             <span v-if="!x.done && stepWhen(i)" class="swhen"><Icon name="cal" />{{ stepWhen(i) }}</span>
             <span v-if="t.mode !== 'routine'" class="pvw" @click.stop>
-              <button type="button" class="twho2" :class="{ set: !!x.who }" :disabled="!canEdit" :title="x.who ? member(x.who)?.first : 'Person'" @click="menu = menu === i ? null : i">
-                <i v-if="x.who" class="tav" :style="avStyle(member(x.who))">{{ member(x.who)?.name[0] }}</i><Icon v-else name="user" />
+              <button type="button" class="twho2" :class="{ set: !!stepWho(x) }" :disabled="!canEdit" :title="stepWho(x) ? member(stepWho(x)!)?.first : 'Person'" @click="menu = menu === i ? null : i">
+                <i v-if="stepWho(x)" class="tav" :style="avStyle(member(stepWho(x)!))">{{ member(stepWho(x)!)?.name[0] }}</i><Icon v-else name="user" />
               </button>
               <div v-if="menu === i" class="menu tdmenu" style="right:0;left:auto">
                 <button v-for="m in people" :key="m.id" type="button" :class="{ on: (x.who ?? t.assignee) === m.id }" @click="setWho(i, m.id)"><i class="tav" :style="avStyle(m)">{{ m.name[0] }}</i>{{ m.id === state.me.id ? m.first + ' (du)' : m.name }}</button>

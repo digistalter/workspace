@@ -43,7 +43,7 @@ class Task
     private string $note = '';
 
     #[ORM\Column(length: 10)]
-    private string $mode = 'due';
+    private string $mode = 'open';
 
     #[ORM\Column(type: Types::DATE_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $due = null;

@@ -1,5 +1,16 @@
 # Änderungen
 
+## 1.0.10 – 10. Dezember 2026
+
+- **Einladungen an Externe:** Zu- und Absagen aus Outlook, Gmail und Apple Mail kommen jetzt zuverlässig im Kalender an
+- **E-Mail:** schlägt das Ablegen in „Gesendet“ fehl, wird eine Mail nicht mehr ein zweites Mal verschickt
+- **Suche:** überall dieselbe Suche wie im Kalender (Strg+K), jetzt auch für Aufgaben und Kontakte
+- **Aufgaben:** Schritte zeigen die zuständige Person, auch wenn der Schritt niemandem eigens zugeteilt ist
+- **Termine:** wird der Beginn verschoben, wandert das Ende mit
+- **Kontakte:** nach „Mail schreiben“ geht es zurück zum Kontakt
+- **Aufgeräumt:** Vorlagen und freie Unteraufgaben für Arbeitsblöcke sowie die Aufgabenliste im Kalender entfallen; Aufgaben plant man in „Aufgaben“ ein
+- **Eingeplante Aufgaben** zeigen keinen zweiten Vorschlag mehr
+
 ## 1.0.9 – 8. Dezember 2026
 
 - **Gemeinsames Postfach am Handy:** Hinweise wie „hat geantwortet“ so breit wie die Nachrichten

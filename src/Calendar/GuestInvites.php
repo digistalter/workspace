@@ -20,7 +20,11 @@ final class GuestInvites
     private const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
     private const DAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
 
-    public function __construct(private readonly EntityManagerInterface $em, private readonly MailService $mail) {}
+    public function __construct(
+        private readonly EntityManagerInterface $em,
+        private readonly MailService $mail,
+        #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%kernel.cache_dir%')] private readonly string $varDir = '',
+    ) {}
 
     /** @return list<EventGuest> */
     public function guests(Event $ev): array
@@ -183,6 +187,15 @@ final class GuestInvites
 
     private function sendTo(Event $ev, MailAccount $account, EventGuest $g, string $method, string $baseUrl): bool
     {
+        try {
+            return $this->trySend($ev, $account, $g, $method, $baseUrl);
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    private function trySend(Event $ev, MailAccount $account, EventGuest $g, string $method, string $baseUrl): bool
+    {
         $token = bin2hex(random_bytes(16));
         $g->newToken($token);
         $this->em->flush();
@@ -281,60 +294,119 @@ final class GuestInvites
     }
 
     /**
-     * Antworten aus Kalenderprogrammen (METHOD:REPLY) im Posteingang des Absenderkontos auswerten.
-     * Gesucht wird nach dem Titel; ausgewertet nur Anhänge mit passender UID.
+     * Antworten aus Kalenderprogrammen (METHOD:REPLY) im Posteingang der Absenderkonten auswerten.
+     * Je Konto werden nur Mails geöffnet, die seit dem letzten Lauf neu sind (beim ersten Mal die letzten 40);
+     * zugeordnet wird über die UID im Kalenderteil, nicht über den Betreff.
      */
-    public function processReplies(int $max = 5): int
+    public function processReplies(?float $until = null): int
     {
-        $events = $this->em->createQuery('SELECT DISTINCT e FROM '.Event::class.' e JOIN '.EventGuest::class.' g WITH g.event = e WHERE e.cancelledAt IS NULL AND e.guestAccount IS NOT NULL AND (e.endsAt >= :now OR e.recurrence <> :none)')
-            ->setParameters(['now' => new \DateTimeImmutable('-1 day'), 'none' => ''])->setMaxResults($max)->getResult();
+        $accounts = $this->em->createQuery('SELECT DISTINCT IDENTITY(e.guestAccount) FROM '.Event::class.' e JOIN '.EventGuest::class.' g WITH g.event = e WHERE e.cancelledAt IS NULL AND e.guestAccount IS NOT NULL AND (e.endsAt >= :since OR e.recurrence <> :none)')
+            ->setParameters(['since' => new \DateTimeImmutable('-1 day'), 'none' => ''])->getSingleColumnResult();
+        $seen = $this->replyState();
         $n = 0;
-        foreach ($events as $ev) {
-            /** @var Event $ev */
-            $a = $ev->getGuestAccount();
+        foreach ($accounts as $id) {
+            if (null !== $until && microtime(true) > $until) {
+                break;
+            }
+            $a = $this->em->find(MailAccount::class, (int) $id);
             if (null === $a) {
                 continue;
             }
+            $last = (int) ($seen[$a->getId()] ?? 0);
             try {
                 $g = $this->mail->gateway($a);
-                foreach ($g->list($a, 'INBOX', 1, 10, 'all', $ev->getTitle())['items'] as $item) {
-                    $msg = $g->message($a, 'INBOX', (int) $item['uid'], false);
+                $items = $g->list($a, 'INBOX', 1, 40, 'all', '')['items'];
+                // Neu nummeriertes Postfach (andere UIDVALIDITY): alles Sichtbare prüfen
+                if ($items && max(array_map(static fn ($i) => (int) $i['uid'], $items)) < $last) {
+                    $last = 0;
+                }
+                $max = $last;
+                // Älteste zuerst, damit spätere Antworten frühere überschreiben
+                foreach (array_reverse($items) as $item) {
+                    $uid = (int) $item['uid'];
+                    $max = max($max, $uid);
+                    if ($uid <= $last) {
+                        continue;
+                    }
+                    $msg = $g->message($a, 'INBOX', $uid, false);
                     foreach ($msg['attachments'] ?? [] as $att) {
-                        if (!str_contains(strtolower($att['mime'].' '.$att['name']), 'calendar') && !str_ends_with(strtolower($att['name']), '.ics')) {
+                        $kind = strtolower(($att['mime'] ?? '').' '.($att['name'] ?? ''));
+                        if (!str_contains($kind, 'calendar') && !str_contains($kind, '.ics')) {
                             continue;
                         }
-                        $data = $g->attachment($a, 'INBOX', (int) $item['uid'], (int) $att['index'])['data'] ?? '';
-                        $n += $this->applyReply($ev, $data);
+                        $data = (string) ($g->attachment($a, 'INBOX', $uid, (int) $att['index'])['data'] ?? '');
+                        $ev = $this->eventFor($data);
+                        if (null !== $ev && $ev->getGuestAccount() === $a) {
+                            $n += $this->applyReply($ev, $data, isset($item['date']) ? new \DateTimeImmutable((string) $item['date']) : null);
+                        }
                     }
                 }
+                $seen[$a->getId()] = $max;
             } catch (\Throwable) {
                 continue;
             }
         }
         $this->em->flush();
+        $this->saveReplyState($seen);
 
         return $n;
     }
 
-    /** Eine REPLY-Datei anwenden; liefert die Zahl geänderter Antworten */
-    public function applyReply(Event $ev, string $ics): int
+    /** Termin zur UID einer REPLY-Datei */
+    private function eventFor(string $ics): ?Event
+    {
+        $ics = (string) preg_replace("/\r?\n[ \t]/", '', $ics);
+        if (!preg_match('/^METHOD:REPLY/mi', $ics) || !preg_match('/^UID:(.+)$/mi', $ics, $u)) {
+            return null;
+        }
+
+        return $this->em->getRepository(Event::class)->findOneBy(['icalUid' => trim($u[1])]);
+    }
+
+    /**
+     * Eine REPLY-Datei anwenden; liefert die Zahl geänderter Antworten.
+     * Antworten auf eine ältere Fassung des Termins und Antworten, die älter sind als die letzte, zählen nicht.
+     */
+    public function applyReply(Event $ev, string $ics, ?\DateTimeImmutable $at = null): int
     {
         $ics = (string) preg_replace("/\r?\n[ \t]/", '', $ics);
         if (!preg_match('/^METHOD:REPLY/mi', $ics) || !preg_match('/^UID:(.+)$/mi', $ics, $u) || trim($u[1]) !== $ev->getIcalUid()) {
             return 0;
         }
+        if (preg_match('/^SEQUENCE:(\d+)/mi', $ics, $sq) && (int) $sq[1] < $ev->getSequence()) {
+            return 0;
+        }
         $map = ['ACCEPTED' => 'yes', 'TENTATIVE' => 'maybe', 'DECLINED' => 'no'];
         $n = 0;
-        preg_match_all('/^ATTENDEE[^:\r\n]*PARTSTAT=([A-Z-]+)[^\r\n]*:mailto:([^\s]+)\r?$/mi', $ics, $mm, PREG_SET_ORDER);
+        preg_match_all('/^ATTENDEE[^\r\n]*?PARTSTAT=([A-Za-z-]+)[^\r\n]*?:mailto:([^\s;]+)\s*$/mi', $ics, $mm, PREG_SET_ORDER);
         foreach ($mm as $m) {
             $g = $this->em->getRepository(EventGuest::class)->findOneBy(['event' => $ev, 'email' => mb_strtolower(trim($m[2]))]);
             $s = $map[strtoupper($m[1])] ?? null;
-            if (null !== $g && null !== $s && $g->getStatus() !== $s) {
-                $g->respond($s);
-                ++$n;
+            if (null === $g || null === $s || $g->getStatus() === $s) {
+                continue;
             }
+            if (null !== $at && null !== $g->getRespondedAt() && $at <= $g->getRespondedAt()) {
+                continue;
+            }
+            $g->respond($s);
+            ++$n;
         }
 
         return $n;
+    }
+
+    /** @return array<int, int> zuletzt ausgewertete UID je Konto */
+    private function replyState(): array
+    {
+        $f = $this->varDir.'/guest-replies.json';
+        $d = is_file($f) ? json_decode((string) file_get_contents($f), true) : null;
+
+        return \is_array($d) ? $d : [];
+    }
+
+    /** @param array<int, int> $d */
+    private function saveReplyState(array $d): void
+    {
+        @file_put_contents($this->varDir.'/guest-replies.json', json_encode($d));
     }
 }

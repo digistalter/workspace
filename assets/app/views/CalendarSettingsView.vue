@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import Icon from '../components/Icon.vue'
-import AppDialog from '../components/AppDialog.vue'
 import { api, toast } from '../api'
 
 interface S { showDetails: boolean; vacationDays: number | null; carryOver: number; workdays: number[]; workStart: string; workEnd: string; homeofficeDays: number[]; private: number; others: { name: string; color: string; details: boolean }[] }
@@ -27,23 +26,6 @@ function saveHours(k: 'workStart' | 'workEnd', e: Event) {
 async function allow() { if (typeof Notification === 'undefined') return; notify.value = await Notification.requestPermission(); if (notify.value === 'granted') toast('Erinnerungen erscheinen jetzt als Meldung') }
 const num = (v: string) => (v.trim() === '' ? null : Number(v.replace(',', '.')))
 
-// Routinen verwalten
-interface Routine { id: number; name: string; minutes: number; tasks: string[] }
-const routines = ref<Routine[]>([])
-const loadRoutines = async () => { routines.value = await api<Routine[]>('GET', '/api/routines') }
-onMounted(loadRoutines)
-const rt = ref<null | { id?: number; name: string; minutes: number; tasks: string[]; newTask: string; busy: boolean; del?: boolean }>(null)
-const durText = (m: number) => (m % 60 === 0 ? (m === 60 ? '1 Stunde' : m / 60 + ' Stunden') : m > 60 ? `${Math.floor(m / 60)} Stunden ${m % 60} Minuten` : m + ' Minuten')
-const DURS = [15, 30, 45, 60, 90, 120, 180, 240, 480]
-function openRt(r?: Routine) { rt.value = r ? { id: r.id, name: r.name, minutes: r.minutes, tasks: [...r.tasks], newTask: '', busy: false } : { name: '', minutes: 60, tasks: [], newTask: '', busy: false } }
-function addRtTask() { const x = rt.value!; if (x.newTask.trim()) { x.tasks.push(x.newTask.trim()); x.newTask = '' } }
-async function saveRt() {
-  const x = rt.value!; x.busy = true
-  addRtTask()
-  const body = { name: x.name, minutes: x.minutes, tasks: x.tasks }
-  try { if (x.id) await api('PATCH', `/api/routines/${x.id}`, body); else await api('POST', '/api/routines', body); toast(x.id ? 'Gespeichert' : 'Vorlage angelegt'); rt.value = null; loadRoutines() } finally { if (rt.value) rt.value.busy = false }
-}
-async function delRt() { await api('DELETE', `/api/routines/${rt.value!.id}`); toast('Vorlage gelöscht'); rt.value = null; loadRoutines() }
 </script>
 
 <template>
@@ -69,25 +51,5 @@ async function delRt() { await api('DELETE', `/api/routines/${rt.value!.id}`); t
         <button v-if="notify === 'granted'" type="button" class="btn" disabled><Icon name="check" /> Erlaubt</button>
         <button v-else type="button" class="btn" :disabled="notify === 'denied'" @click="allow">{{ notify === 'denied' ? 'Im Browser gesperrt' : 'Erlauben' }}</button></div>
     </div>
-    <div class="gt">Vorlagen für Arbeitsblöcke</div>
-    <div class="group">
-      <div v-for="r in routines" :key="r.id" class="prow go" @click="openRt(r)"><Icon name="copy" /><div class="w">{{ r.name }}<small>{{ durText(r.minutes) }}{{ r.tasks.length ? ' · ' + r.tasks.length + (r.tasks.length === 1 ? ' Unteraufgabe' : ' Unteraufgaben') : '' }}</small></div><button type="button" class="btn">Bearbeiten</button><Icon name="next" class="chev" /></div>
-      <div v-if="!routines.length" class="empty" style="height:150px"><Icon name="copy" /><b>Keine Vorlagen</b></div>
-      <div class="prow"><div class="w"></div><button type="button" class="btn sug" @click="openRt()"><Icon name="plus" /> Vorlage anlegen …</button></div>
-    </div>
   </template>
-  <AppDialog v-if="rt && !rt.del" :title="rt.id ? 'Vorlage bearbeiten' : 'Neue Vorlage'" :action="rt.id ? 'Speichern' : 'Anlegen'" :busy="rt.busy" :disabled="!rt.name.trim()" @close="rt = null" @act="saveRt">
-    <label class="field"><span>Name</span><input v-model="rt.name" class="inp" maxlength="200" /></label>
-    <label class="field"><span>Dauer</span><select v-model="rt.minutes" class="inp"><option v-for="m in DURS" :key="m" :value="m">{{ durText(m) }}</option><option v-if="!DURS.includes(rt.minutes)" :value="rt.minutes">{{ durText(rt.minutes) }}</option></select></label>
-    <div class="field"><span>Unteraufgaben</span>
-      <div class="subt">
-        <div v-for="(t, i) in rt.tasks" :key="i" class="titem"><span class="cb"><Icon name="check" /></span><span style="flex:1">{{ t }}</span><button type="button" class="ib sm" title="Entfernen" @click="rt.tasks.splice(i, 1)"><Icon name="x" /></button></div>
-        <input v-model="rt.newTask" class="inp" placeholder="Unteraufgabe hinzufügen" @keydown.enter.prevent="addRtTask">
-      </div>
-    </div>
-    <div v-if="rt.id" class="group" style="margin:14px 0 0"><div class="prow"><div class="w">Vorlage löschen<small>Bereits angelegte Arbeitsblöcke bleiben.</small></div><button type="button" class="btn dest" @click="rt.del = true">Löschen …</button></div></div>
-  </AppDialog>
-  <AppDialog v-if="rt?.del" :title="`„${rt.name}“ löschen?`" confirm danger action="Löschen" @close="rt.del = false" @act="delRt">
-    <p style="margin:0">Die Vorlage verschwindet aus der Auswahl. Bereits angelegte Arbeitsblöcke bleiben.</p>
-  </AppDialog>
 </template>

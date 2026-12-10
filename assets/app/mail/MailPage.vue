@@ -218,6 +218,8 @@ function downloadAll() { (mail.open?.messages ?? []).forEach((m) => m.attachment
 const files = computed(() => (mail.open?.messages ?? []).flatMap((m) => m.attachments.filter((a) => !a.inline).map((a) => ({ a, m }))))
 const kb = (n: number) => (n > 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB')
 function print() { closeMenus(); (document.querySelector('.reader iframe') as HTMLIFrameElement | null)?.contentWindow?.print() }
+/** Kam das Schreiben von woanders (Kontakt, Terminlink), geht es danach dorthin zurück */
+function closeCompose() { const b = mail.compose?.back; mail.compose = null; if (b) router.push(b) }
 async function onSent() { await Promise.all([loadList(true), loadFolders()]); if (curThread.value) await openThread(curThread.value, mail.images) }
 </script>
 
@@ -391,7 +393,7 @@ async function onSent() { await Promise.all([loadList(true), loadFolders()]); if
     <hr><button type="button" class="danger" @click="doDelete(ctx.ids)"><Icon name="trash" /><span>{{ role === 'tr' ? 'Endgültig löschen …' : 'Löschen' }}</span></button>
   </div></Teleport>
 
-  <ComposeDialog v-if="mail.compose && acc" @close="mail.compose = null" @sent="onSent" />
+  <ComposeDialog v-if="mail.compose && acc" @close="closeCompose" @sent="onSent" />
 
   <AppDialog v-if="dlg === 'newfolder'" title="Neuer Ordner" action="Anlegen" :disabled="!newFolder.name.trim()" @close="dlg = null" @act="folderOk">
     <label class="field"><span>Name</span><input v-model="newFolder.name" class="inp" autofocus @keydown.enter="folderOk" /></label>

@@ -93,8 +93,8 @@ final class CronRunner
                 $done[] = 'Abos aktualisiert';
             }
 
-            // Antworten von Gästen aus ihren Kalenderprogrammen, alle 5 Minuten
-            if (0 === (int) $now->format('i') % 5 && $left() > 12 && $this->invites->processReplies() > 0) {
+            // Antworten von Gästen aus ihren Kalenderprogrammen, bei jedem Lauf (nur neue Mails werden geöffnet)
+            if ($left() > 8 && $this->invites->processReplies(microtime(true) + $left() - 6) > 0) {
                 $done[] = 'Antworten von Gästen';
             }
 

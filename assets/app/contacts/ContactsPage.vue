@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { faceFor, loadPeople } from '../people'
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import Icon from '../components/Icon.vue'
+import { spot } from '../search'
 import IconButton from '../components/IconButton.vue'
 import AppDialog from '../components/AppDialog.vue'
 import { api, ApiError, state, toast, when, pref } from '../api'
@@ -13,13 +14,9 @@ import { cal } from '../cal/store'
 interface Contact { id: number; name: string; firstName: string; lastName: string; company: string; address: string; phone: string; birthday: string; note: string; shared: boolean; auto: boolean; source: string; bdayShow: boolean; by: number | null; byName: string | null; at: string; dup: null | { id: number; fields: string[]; values: Record<string, string> } }
 const FIELDS: Record<string, string> = { firstName: 'Vorname', lastName: 'Nachname', company: 'Firma', phone: 'Telefon', birthday: 'Geburtstag', note: 'Notiz' }
 const router = useRouter()
+const route = useRoute()
 const list = ref<Contact[]>([])
 const filter = ref<'all' | 'shared' | 'mine'>((pref.get('ws.contacts.filter') as any) || 'all')
-const q = ref('')
-const searchOpen = ref(false)
-const searchEl = ref<HTMLInputElement | null>(null)
-function openSearch() { searchOpen.value = true; nextTick(() => searchEl.value?.focus()) }
-function closeSearch() { searchOpen.value = false; q.value = '' }
 const load = async () => { list.value = await api<Contact[]>('GET', '/api/contacts'); if (tourOn() && !list.value.length) list.value = sampleContacts(); if (selId.value && !list.value.some((c) => c.id === selId.value)) selId.value = null }
 
 // Auswahl rechts: Angaben, letzte Mails, nächste Termine
@@ -82,14 +79,18 @@ const timeline = computed(() => {
 const who = computed(() => sel.value?.firstName || sel.value?.name || '')
 const mailMeta = (m: DMail) => `${m.special === 'se' ? 'An' : 'Von'} ${who.value} · ${m.accountName}`
 const histEmpty = computed(() => (hf.value === 'mails' ? 'Noch keine Mails' : hf.value === 'events' ? 'Keine Termine' : 'Noch keine Mails oder Termine'))
-onMounted(() => { loadPeople(); load() })
+onMounted(async () => { loadPeople(); await load(); openPending() })
+// Aus der Suche geöffnet
+function openPending() {
+  if (route.query.id) { spot.contact = Number(route.query.id); router.replace('/kontakte') }
+  const id = spot.contact; if (!id) return; spot.contact = 0; const c = list.value.find((x) => x.id === id); if (c) { setFilter('all'); pick(c) } }
+watch(() => spot.contact, (id) => { if (id && list.value.length) openPending() })
 watch(() => state.tour == null, (ended) => { if (ended && list.value.some((c) => c.id < 0)) load() })
 const shown = computed(() => {
-  const s = q.value.trim().toLowerCase()
-  return list.value.filter((c) => (filter.value === 'all' || (filter.value === 'shared') === c.shared) && (!s || (c.name + ' ' + c.company + ' ' + c.address + ' ' + c.phone).toLowerCase().includes(s)))
+  return list.value.filter((c) => filter.value === 'all' || (filter.value === 'shared') === c.shared)
 })
 function setFilter(f: 'all' | 'shared' | 'mine') { filter.value = f; pref.set('ws.contacts.filter', f) }
-const empty = computed(() => (q.value.trim() ? ['search', 'Keine Treffer'] : filter.value === 'shared' ? ['people', 'Noch keine gemeinsamen Kontakte'] : filter.value === 'mine' ? ['book', 'Keine privaten Kontakte'] : ['book', 'Noch keine Kontakte']))
+const empty = computed(() => (filter.value === 'shared' ? ['people', 'Noch keine gemeinsamen Kontakte'] : filter.value === 'mine' ? ['book', 'Keine privaten Kontakte'] : ['book', 'Noch keine Kontakte']))
 
 // Bearbeiten und anlegen
 const ed = ref<null | { c: Contact | null; firstName: string; lastName: string; company: string; address: string; phone: string; birthday: string; note: string; shared: boolean; bdayShow: boolean; busy: boolean; error: string }>(null)
@@ -141,19 +142,17 @@ async function remove() {
   toast(c.shared ? 'Für alle gelöscht' : 'Gelöscht', async () => { await api('POST', `/api/contacts/${c.id}/restore`); load() })
   load()
 }
-function write(c: Contact) { mail.compose = { mode: 'new', to: c.name && c.name !== c.address ? `${c.name} <${c.address}>` : c.address }; router.push('/mail') }
+function write(c: Contact) { mail.compose = { mode: 'new', to: c.name && c.name !== c.address ? `${c.name} <${c.address}>` : c.address, back: '/kontakte?id=' + c.id }; router.push('/mail') }
 const edName = computed(() => (ed.value ? `${ed.value.firstName} ${ed.value.lastName}`.trim() || ed.value.company : ''))
 const byLine = computed(() => { const c = ed.value?.c; if (!c?.shared) return ''; return c.by ? `Zuletzt geändert von ${c.by === state.me.id ? 'dir' : c.byName} · ${when(c.at)}` : c.source ? `Aus dem gemeinsamen Postfach „${c.source}“` : '' })
 </script>
 
 <template>
-  <div class="hb srch" :class="{ searching: searchOpen }">
+  <div class="hb">
     <button type="button" class="btn sug cnew" title="Neuer Kontakt" @click="open()"><Icon name="plus" /><span class="lbl"> Neuer Kontakt</span></button>
     <span class="t hlabel">Kontakte</span>
     <span class="spacer"></span>
-    <div class="search csearch"><Icon name="search" /><input ref="searchEl" v-model="q" name="ws-kontaktsuche" aria-label="Kontakte suchen" type="search" data-bwignore data-1p-ignore data-lpignore="true" data-form-type="other" placeholder="Kontakte suchen" autocomplete="off" spellcheck="false" @keydown.esc="closeSearch" /></div>
-    <IconButton class="sbtn" icon="search" title="Suchen" @click="openSearch" />
-    <IconButton class="sclose" icon="x" title="Suche schließen" @click="closeSearch" />
+    <IconButton icon="search" title="Suchen (Strg+K)" @click="spot.open = true" />
     <slot name="user" />
   </div>
   <div class="content contacts" :class="{ reading: !!sel }">

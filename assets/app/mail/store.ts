@@ -43,7 +43,7 @@ export const mail = reactive({
   loading: false,
   reading: false,
   error: '' as string,
-  compose: null as null | { mode: 'new' | 'reply' | 'replyall' | 'forward' | 'draft'; src?: Open; draftUid?: number; to?: string; subject?: string; html?: string },
+  compose: null as null | { mode: 'new' | 'reply' | 'replyall' | 'forward' | 'draft'; src?: Open; draftUid?: number; to?: string; subject?: string; html?: string; back?: string },
 })
 
 export const account = () => mail.accounts.find((a) => a.id === mail.acct) ?? mail.accounts[0]

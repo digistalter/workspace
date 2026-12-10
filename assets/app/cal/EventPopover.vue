@@ -46,10 +46,6 @@ async function copySub() {
   await api('POST', '/api/events', { kind: 'event', title: x.title, start: x.allDay ? x.start.slice(0, 10) : x.start, end: x.allDay ? x.end.slice(0, 10) : x.end, allDay: x.allDay, location: x.location })
   toast('In deinen Kalender kopiert'); cal.ev = null; load()
 }
-async function saveRoutine() {
-  await api('POST', '/api/routines', { eventId: e.value.id })
-  toast(`Als Vorlage „${e.value.title}“ gespeichert`)
-}
 const router = useRouter()
 function showTask() { const id = e.value.taskId; if (id) { cal.ev = null; router.push(taskLink(id)) } }
 async function duplicate() {
@@ -101,7 +97,7 @@ async function duplicate() {
       <div v-if="e.kind !== 'sub'" class="line"><Icon name="cal" /><span>{{ e.owner === state.me.id ? 'Mein Kalender' : member(e.owner)?.name }}</span></div>
       <div v-if="e.mine && e.reminder != null && !e.allDay" class="line"><Icon name="bell" /><span>{{ REM[e.reminder] ?? e.reminder + ' Minuten vorher' }}</span></div>
       <div v-if="e.kind === 'sub'" class="pfoot"><button type="button" class="btn" @click="copySub"><Icon name="copy" /> In meinen Kalender kopieren</button></div>
-      <div v-if="e.kind === 'task' && e.host" class="pfoot"><button v-if="e.taskId" type="button" class="btn" @click="showTask"><Icon name="list" /> Aufgabe öffnen</button><button type="button" class="btn" @click="saveRoutine"><Icon name="copy" /> Als Vorlage speichern</button></div>
+      <div v-if="e.kind === 'task' && e.host && e.taskId" class="pfoot"><button type="button" class="btn" @click="showTask"><Icon name="list" /> Aufgabe öffnen</button></div>
       <div v-if="e.cancelled" class="pfoot"><button type="button" class="btn" @click="dismiss">Entfernen</button></div>
     </div>
   </div>

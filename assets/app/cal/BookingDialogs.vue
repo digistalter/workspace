@@ -28,7 +28,7 @@ async function share(l: BookingLink) { try { await navigator.share({ title: name
 function copy(l: BookingLink) { navigator.clipboard?.writeText(l.url); toast('Link kopiert') }
 function byMail(l: BookingLink) {
   const esc = (s: string) => s.replace(/[&<>"]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[x]!)
-  mail.compose = { mode: 'new', subject: name(l), html: `Hallo,<br><br>hier kannst du dir einen Termin aussuchen:<br><a href="${esc(l.url)}">${esc(l.url)}</a>` }
+  mail.compose = { mode: 'new', subject: name(l), html: `Hallo,<br><br>hier kannst du dir einen Termin aussuchen:<br><a href="${esc(l.url)}">${esc(l.url)}</a>`, back: '/kalender' }
   bk.show = null; bk.list = false; router.push('/mail')
 }
 async function remove() { await api('DELETE', `/api/booking-links/${bk.show!.id}`); toast('Terminlink gelöscht'); bk.show = null; loadLinks() }

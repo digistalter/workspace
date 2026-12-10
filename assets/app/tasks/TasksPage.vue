@@ -1,8 +1,9 @@
 <!-- Aufgaben: links die Ansichten (Meine, Vergeben, Routinen, Erledigt, Team), in der Mitte die Liste, rechts die geöffnete Aufgabe -->
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Icon from '../components/Icon.vue'
+import { spot } from '../search'
 import IconButton from '../components/IconButton.vue'
 import { avStyle, pref, state, toast } from '../api'
 import { cal, load as loadCal, member } from '../cal/store'
@@ -23,11 +24,6 @@ const saved = pref.get('ws.tasks.view')
 const view = ref<View>(saved && /^\d+$/.test(saved) ? Number(saved) : ((saved as View) || 'mine'))
 function setView(v: View) { view.value = v; pref.set('ws.tasks.view', String(v)) }
 
-const q = ref('')
-const searchOpen = ref(false)
-const searchEl = ref<HTMLInputElement>()
-function openSearch() { searchOpen.value = true; nextTick(() => searchEl.value?.focus()) }
-function closeSearch() { searchOpen.value = false; q.value = '' }
 
 const mine = computed(() => tk.list.filter(isMine))
 const given = computed(() => tk.list.filter(isGiven))
@@ -43,17 +39,16 @@ const counts = computed(() => ({
 
 const groups = computed<TaskGroup[]>(() => {
   const v = view.value
-  const match = (t: Task) => !q.value.trim() || t.title.toLowerCase().includes(q.value.trim().toLowerCase())
   let g: TaskGroup[]
   if (v === 'mine') g = groupTasks(mine.value)
   else if (v === 'given') g = groupTasks(given.value, false)
   else if (v === 'routine') g = [{ key: 'routine', name: 'Routinen', list: mine.value.filter((t) => t.mode === 'routine') }]
   else if (v === 'done') g = [{ key: 'done', name: 'Erledigt', list: doneTasks(tk.list) }]
   else g = groupTasks(tk.list.filter((t) => t.assignee === v && t.mode !== 'routine'))
-  return g.map((x) => ({ ...x, list: x.list.filter(match) })).filter((x) => x.list.length)
+  return g.filter((x) => x.list.length)
 })
 const viewName = computed(() => (typeof view.value === 'number' ? member(view.value)?.first ?? '' : { mine: 'Meine', given: 'Vergeben', routine: 'Routinen', done: 'Erledigt' }[view.value]))
-const empty = computed(() => (q.value.trim() ? 'Keine Treffer' : view.value === 'done' ? 'Noch nichts erledigt' : view.value === 'given' ? 'Nichts vergeben' : view.value === 'routine' ? 'Keine Routinen' : 'Nichts zu tun'))
+const empty = computed(() => (view.value === 'done' ? 'Noch nichts erledigt' : view.value === 'given' ? 'Nichts vergeben' : view.value === 'routine' ? 'Keine Routinen' : 'Nichts zu tun'))
 
 // Geöffnete Aufgabe oder neue (Entwurf)
 const selId = ref<number | null>(null)
@@ -90,13 +85,11 @@ const sub = (t: Task) => {
 </script>
 
 <template>
-  <div class="hb srch thb" :class="{ searching: searchOpen }">
+  <div class="hb thb">
     <button type="button" class="btn sug cnew" title="Neue Aufgabe" @click="startNew"><Icon name="plus" /><span class="lbl"> Neue Aufgabe</span></button>
     <span class="t hlabel">Aufgaben</span>
     <span class="spacer"></span>
-    <div class="search csearch"><Icon name="search" /><input ref="searchEl" v-model="q" aria-label="Aufgaben suchen" type="search" placeholder="Aufgaben suchen" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" @keydown.esc="closeSearch" /></div>
-    <IconButton class="sbtn" icon="search" title="Suchen" @click="openSearch" />
-    <IconButton class="sclose" icon="x" title="Suche schließen" @click="closeSearch" />
+    <IconButton icon="search" title="Suchen (Strg+K)" @click="spot.open = true" />
     <slot name="user" />
   </div>
   <div class="content taskpage" :class="{ reading: !!sel || draft }">

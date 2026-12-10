@@ -101,6 +101,27 @@ final class GuestInviteTest extends WorkspaceTestCase
         self::assertResponseStatusCodeSame(410);
     }
 
+    public function testRepliesFromMailClientsAreReadFromInbox(): void
+    {
+        [, $a] = $this->setUpAnna();
+        $day = (new \DateTimeImmutable('monday next week'))->format('Y-m-d');
+        $id = $this->api('POST', '/api/events', ['kind' => 'event', 'title' => 'Planung Ä', 'start' => $day.'T10:00', 'end' => $day.'T11:00', 'guests' => [['email' => 'gast@example.de']]])['id'];
+        /** @var Event $entity */
+        $entity = $this->em()->find(Event::class, $id);
+        // Wie Outlook: Kalenderteil ohne Dateinamen, Betreff anders als der Titel, Adresse in Großbuchstaben
+        $ics = "BEGIN:VCALENDAR\r\nMETHOD:REPLY\r\nBEGIN:VEVENT\r\nUID:".$entity->getIcalUid()."\r\nSEQUENCE:0\r\nATTENDEE;PARTSTAT=ACCEPTED;CN=Gast:MAILTO:Gast@Example.de\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        $gw = static::getContainer()->get(DemoGateway::class);
+        @unlink(static::getContainer()->getParameter('kernel.cache_dir').'/guest-replies.json');
+        $gw->put($a, 'INBOX', ['from' => 'Gast', 'fromAddr' => 'gast@example.de', 'to' => [], 'subject' => 'Angenommen: Planung', 'date' => (new \DateTimeImmutable('+1 minute'))->format(DATE_ATOM), 'seen' => false, 'messageId' => 'r1@x', 'text' => '', 'html' => '',
+            'attachments' => [['name' => '', 'mime' => 'text/calendar', 'data' => base64_encode($ics)]]]);
+        $invites = static::getContainer()->get(GuestInvites::class);
+        self::assertSame(1, $invites->processReplies());
+        $status = fn () => array_values(array_filter($this->api('GET', '/api/calendar?from='.$day.'&to='.(new \DateTimeImmutable($day))->modify('+7 days')->format('Y-m-d'))['events'], static fn ($e) => $e['id'] === $id))[0]['guests'][0]['status'];
+        self::assertSame('yes', $status());
+        // Schon gelesene Mails werden nicht noch einmal ausgewertet
+        self::assertSame(0, $invites->processReplies());
+    }
+
     public function testDeletingCancelsForGuests(): void
     {
         [, $a] = $this->setUpAnna();

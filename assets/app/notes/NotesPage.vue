@@ -14,11 +14,6 @@ interface Person { id: number; name: string; first: string; color: string; avata
 
 const list = ref<NoteItem[]>([])
 const people = ref<Person[]>([])
-const q = ref('')
-const searchOpen = ref(false)
-const searchEl = ref<HTMLInputElement>()
-function openSearch() { searchOpen.value = true; nextTick(() => searchEl.value?.focus()) }
-function closeSearch() { searchOpen.value = false; q.value = '' }
 const filter = ref<'all' | 'mine' | 'shared'>((pref.get('ws.notes.filter') as any) || 'all')
 function setFilter(f: 'all' | 'mine' | 'shared') { filter.value = f; pref.set('ws.notes.filter', f) }
 const person = (id: number | null) => people.value.find((p) => p.id === id)
@@ -29,15 +24,14 @@ async function load() {
 }
 onMounted(async () => { people.value = await api<Person[]>('GET', '/api/notes/people'); await load(); openPending() })
 // Aus der Schnellsuche geöffnet
-function openPending() { const id = spot.note; if (!id) return; spot.note = 0; const n = list.value.find((x) => x.id === id); if (n) { setFilter('all'); q.value = ''; open(n) } }
+function openPending() { const id = spot.note; if (!id) return; spot.note = 0; const n = list.value.find((x) => x.id === id); if (n) { setFilter('all'); open(n) } }
 watch(() => spot.note, (id) => { if (id && list.value.length) openPending() })
 watch(() => state.tour == null, (ended) => { if (ended && list.value.some((n) => n.id < 0)) { cur.value = null; load() } })
 
 const shown = computed(() => {
-  const s = q.value.trim().toLowerCase()
-  return list.value.filter((n) => (filter.value === 'all' || (filter.value === 'shared') === n.shared) && (!s || (n.title + ' ' + (n.preview ?? '')).toLowerCase().includes(s)))
+  return list.value.filter((n) => filter.value === 'all' || (filter.value === 'shared') === n.shared)
 })
-const empty = computed(() => (q.value.trim() ? ['search', 'Keine Treffer'] : filter.value === 'shared' ? ['people', 'Keine geteilten Notizen'] : filter.value === 'mine' ? ['note', 'Keine privaten Notizen'] : ['note', 'Noch keine Notizen']))
+const empty = computed(() => (filter.value === 'shared' ? ['people', 'Keine geteilten Notizen'] : filter.value === 'mine' ? ['note', 'Keine privaten Notizen'] : ['note', 'Noch keine Notizen']))
 // Liste in Gruppen: Heute, Diese Woche, Früher
 const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
 const today = () => dayStart(new Date())
@@ -183,13 +177,11 @@ async function remove() {
 </script>
 
 <template>
-  <div class="hb nhb srch" :class="{ searching: searchOpen }">
+  <div class="hb nhb">
     <button type="button" class="btn sug cnew" title="Neue Notiz" @click="create"><Icon name="plus" /><span class="lbl"> Neue Notiz</span></button>
     <span class="t hlabel">Notizen</span>
     <span class="spacer"></span>
-    <div class="search csearch"><Icon name="search" /><input ref="searchEl" v-model="q" name="ws-notizsuche" aria-label="Notizen suchen" type="search" data-bwignore data-1p-ignore data-lpignore="true" data-form-type="other" placeholder="Notizen durchsuchen" autocomplete="off" @keydown.esc="closeSearch"></div>
-    <IconButton class="sbtn" icon="search" title="Suchen" @click="openSearch" />
-    <IconButton class="sclose" icon="x" title="Suche schließen" @click="closeSearch" />
+    <IconButton icon="search" title="Suchen (Strg+K)" @click="spot.open = true" />
     <slot name="user" />
   </div>
   <div class="content contacts notes" :class="{ reading: !!cur }">

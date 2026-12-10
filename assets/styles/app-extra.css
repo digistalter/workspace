@@ -47,25 +47,18 @@ body > .auth { min-height: 100vh; }
 .compose .toline { position: relative; }
 .row3 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; } .row3 > :first-child { grid-column: span 2; }
 
-/* Suche in Kontakten und Notizen wie bei E-Mail: nur die Lupe, ein Klick öffnet das Feld */
-.hb.srch .hlabel, .hb.srch .sclose { display: none; }
-.hb.srch:not(.searching) .csearch { display: none; }
-.hb.srch.searching .sbtn { display: none; }
-.hb.srch.searching .sclose { display: inline-flex; }
+/* Bereichsname in der Kopfzeile nur auf dem Handy; am Computer zeigt ihn die Leiste */
+.hb .hlabel { display: none; }
 @media (max-width: 760px) {
-  .hb.srch .hlabel { display: block; margin-left: 6px; }
-  .hb.srch .spacer { display: block !important; flex: 1; }
-  .hb.srch.searching .hlabel, .hb.srch.searching .spacer { display: none !important; }
+  .hb .hlabel { display: block; margin-left: 6px; }
+  .hb:has(.hlabel) .spacer { display: block !important; flex: 1; }
 }
 
 /* Kontakte */
-.csearch { display: flex; align-items: center; gap: 8px; width: 260px; margin-right: 8px; }
 .cprow .w { min-width: 0; } .cprow .w small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 760px) {
-  .hb .csearch { display: flex; flex: 1; width: auto; min-width: 0; margin: 0 8px; }
   .cnew .lbl, .cmail .lbl { display: none; }
   .cnew, .cmail { width: 38px !important; min-width: 0 !important; flex: none; padding: 0; justify-content: center; }
-  .hb:has(.csearch) .spacer { display: none; }
   .chead { flex-wrap: wrap; gap: 10px; } .chead .vseg { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); } .chead .vseg button { white-space: nowrap; }
   .cprow .w { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
@@ -483,19 +476,6 @@ html.is-ios-app #app, html.is-ios-app .app { height: 100%; }
 
 /* ---------- Aufgaben ---------- */
 .cb.round { border-radius: 50%; }
-.tasklist .tlhead { gap: 8px; } .tasklist .tlhead .spacer { flex: 1; }
-.tseg button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-.tcard { background: var(--paper); border: 1px solid var(--line-soft); border-radius: var(--r-md); box-shadow: var(--sh-sm); padding: 10px 14px; margin-bottom: 8px; }
-.tcard:hover { border-color: var(--line); }
-.tcard.late { border-left: 3px solid var(--danger); }
-.tcard.drag { cursor: grab; } .tcard.drag:active { cursor: grabbing; }
-.trow2 { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.trow2 .cb { width: 20px; height: 20px; }
-.trow2 .w { flex: 1; min-width: 0; cursor: pointer; }
-.trow2 .w b { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.trow2 .w small { display: block; font-size: 12px; color: var(--muted); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.trow2 .w small .ic { display: inline-flex; vertical-align: -2px; } .trow2 .w small .ic svg { width: 11px; height: 11px; }
-.tcard.done .trow2 .w b { text-decoration: line-through; color: var(--muted); }
 .tnew { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
 .latetxt { color: var(--danger); font-weight: 600; }
 .ttag { flex: none; font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 99px; background: var(--fill-2); color: var(--muted); white-space: nowrap; }
@@ -503,31 +483,8 @@ html.is-ios-app #app, html.is-ios-app .app { height: 100%; }
 .tav { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--c, var(--fill-2)); color: #fff; font-size: 10.5px; font-weight: 700; line-height: 22px; text-align: center; background-size: cover; background-position: center; }
 .tav.sm { width: 16px; height: 16px; font-size: 8.5px; line-height: 16px; }
 .tcount { flex: none; font-style: normal; font-size: 12px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 28px; text-align: right; }
-.tbar { height: 5px; margin: 10px 0 2px 30px; border-radius: 99px; background: var(--fill-2); overflow: hidden; } .tbar i { display: block; height: 100%; background: var(--ok); border-radius: 99px; }
-.titems { margin: 6px 0 0 30px; display: flex; flex-direction: column; gap: 1px; }
-.tsub { display: flex; align-items: center; gap: 8px; min-height: 26px; font-size: 13px; }
-.tsub .cb { width: 16px; height: 16px; border-width: 1.5px; border-radius: 5px; } .tsub .cb.round { border-radius: 50%; } .tsub .cb .ic svg { width: 11px; height: 11px; }
-.tsub .tt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tsub.done .tt { text-decoration: line-through; color: var(--muted); }
-.tsub.dim { color: var(--muted); } .tsub.dim .cb { opacity: .6; }
-.tsub .tplan { flex: none; color: var(--accent); } .tsub .tplan svg { width: 12px; height: 12px; }
-.tmore { align-self: flex-start; border: 0; background: none; padding: 2px 0; margin-left: 24px; font: inherit; font-size: 12px; color: var(--accent-ink); cursor: pointer; }
-.tgroup.g-routine .tgh .ic svg { width: 12px; height: 12px; }
-.tasklist .thint { text-align: center; margin: 4px 0 0; }
 
 /* Seitenleiste: Kalender oder Aufgaben */
-.sideseg { margin: 0 0 12px; } .sideseg .vseg { display: grid; grid-template-columns: 1fr 1fr; width: 100%; } .sideseg .vseg button { min-width: 0; }
-.calside.tside .tasklist.compact { overflow: visible; }
-.tasklist.compact { flex: 1; padding: 0; background: none; overflow: auto; margin: 0 -4px; padding: 0 4px; }
-.tasklist.compact .tlhead { height: auto; padding: 0 0 10px; background: var(--side, var(--surface)); }
-.tasklist.compact .tseg { flex: 1; display: grid; grid-template-columns: 1fr 1fr; } .tasklist.compact .tseg button { min-width: 0; padding: 4px 6px; }
-.tasklist.compact .btn.ib { width: 32px; height: 32px; padding: 0; justify-content: center; }
-.tasklist.compact .tcard { padding: 8px 10px; margin-bottom: 6px; box-shadow: none; }
-.tasklist.compact .trow2 { gap: 8px; } .tasklist.compact .trow2 .cb { width: 18px; height: 18px; }
-.tasklist.compact .trow2 .w b { font-size: 13px; }
-.tasklist.compact .titems { margin-left: 26px; } .tasklist.compact .tsub { font-size: 12.5px; min-height: 24px; }
-.tasklist.compact .ttag { display: none; } .tasklist.compact .ttag.warn { display: inline-block; font-size: 0; width: 8px; height: 8px; padding: 0; background: var(--warn); }
-.tasklist.compact .tgroup { margin-bottom: 12px; } .tasklist.compact .tgh { margin: 2px 2px 6px; }
 
 /* Aufgaben-Dialog */
 .kinds.tmodes { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 0 14px; }
@@ -566,12 +523,6 @@ html.is-ios-app #app, html.is-ios-app .app { height: 100%; }
 .month .tdwrap .rtlist { min-width: 180px; }
 
 /* Erledigte auf- und zuklappen */
-.tgh.tfold { border: 0; background: none; padding: 0; font-family: inherit; cursor: pointer; }
-.tgh.tfold:hover { color: var(--ink-2); }
-.tgh.tfold .ic svg { width: 12px; height: 12px; transition: transform .15s; }
-.tgh.tfold.shut .ic svg { transform: rotate(-90deg); }
-@media (max-width: 760px) { .tasklist:not(.compact) .tnewbtn { display: none; } }
-@media (max-width: 760px) { .tasklist .ttag.warn { font-size: 0; width: 8px; height: 8px; padding: 0; background: var(--warn); } }
 
 /* Nur lokal: Symfony-Leiste unten – App um ihre Höhe kürzen statt die Seite scrollen zu lassen */
 body:has(> .sf-toolbar-clearer) .app, body:has(.sf-toolbar-clearer) .app { height: calc(100dvh - 36px); }
@@ -585,7 +536,6 @@ body:has(> .sf-toolbar-clearer) .app, body:has(.sf-toolbar-clearer) .app { heigh
   .hb .cnew { display: none; }
   .content.contacts:not(.reading) > .cfab { display: flex; }
   .content.contacts { position: relative; }
-  .hb:has(.csearch) .csearch { margin-left: 0; }
 }
 @media (max-width: 760px) {
   /* Listen am Handy: Trennlinien durchgehend, Umschalter bündig mit dem Text */
@@ -595,7 +545,6 @@ body:has(> .sf-toolbar-clearer) .app, body:has(.sf-toolbar-clearer) .app { heigh
 
 /* Aufgaben: Hinweis-Punkt je Art, gesperrte Häkchen */
 .tnew.done { background: var(--ok); } .tnew.back { background: var(--warn); }
-.tcard .cb:disabled { cursor: default; opacity: .45; }
 /* Punkt am Kalender: Neues bei den Aufgaben */
 .rail .ib .raildot { position: absolute; top: 9px; left: calc(50% + 5px); width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--rail); }
 .help.warntxt { display: flex; align-items: center; gap: 6px; color: var(--warn); margin-top: 6px; } .help.warntxt .ic svg { width: 13px; height: 13px; }
