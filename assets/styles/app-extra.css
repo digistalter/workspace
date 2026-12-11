@@ -924,5 +924,3 @@ button.tmin:disabled { cursor: default; }
 /* Notizen-Liste: Titel und Datum, darunter die Gesichter */
 .nrow .nt { align-items: center; min-height: 24px; }
 .nrow > .nfaces { display: flex; margin-top: 4px; } .nrow > .nfaces i { width: 20px; height: 20px; font-size: 9.5px; }
-/* Knöpfe „Neue …“ oben in Aufgaben, E-Mail, Kontakte und Notizen gleich breit */
-.hb .cnew, .hb .hcompose { width: 152px; min-width: 0; padding: 0 12px; justify-content: center; flex: none; }

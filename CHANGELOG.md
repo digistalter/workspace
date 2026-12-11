@@ -19,7 +19,7 @@
 - **Notizen-Liste kompakt:** Jede Notiz zeigt Titel und Datum, darunter die Avatare, ohne Textauszug.
 - **Erster Eintrag geöffnet:** In Aufgaben, E-Mail, Kontakte und Notizen ist beim Öffnen und beim Wechsel der Ansicht der erste Eintrag gewählt; am Handy bleibt die Liste stehen. Eine so geöffnete Mail bleibt ungelesen, bis du sie anklickst.
 - **Kontakte:** Angaben und Verlauf sind gleich breit.
-- **Knöpfe „Neue …“:** Neue Aufgabe, Neue Vorlage, Neue E-Mail, Neuer Kontakt und Neue Notiz sind gleich breit und haben alle ein Plus.
+- **Knöpfe „Neue …“:** Neue Aufgabe, Neue Vorlage, Neue E-Mail, Neuer Kontakt und Neue Notiz haben alle ein Plus und sind so breit wie ihr Text.
 - **Gesichter statt Namen:** Wer an einer Aufgabe beteiligt ist, mit wem eine Notiz geteilt ist und wer ein gemeinsames Postfach nutzt, zeigen die Listen als Avatare; die Namen stehen im Hinweis beim Zeigen.
 - **Gleiche Spalten:** Die erste Spalte ist in Kalender, Aufgaben, E-Mail, Kontakte, Notizen und Einstellungen 280 Pixel breit; die Listen in E-Mail und Aufgaben sind gleich breit. Eine geöffnete Aufgabe hat keine eigene Seitenspalte mehr: Fällig, Zuständig und Aufwand stehen als Leiste unter dem Titel, der Verlauf unten.
 - **Terminlinks in der Seitenleiste:** mit Farbfeld wie Arten und Workspace, in der Farbe des Workspace.
