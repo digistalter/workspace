@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import Icon from '../components/Icon.vue'
 import MailRules from './MailRules.vue'
 import MailboxesView from './MailboxesView.vue'
-import { api, state } from '../api'
+import { api, avStyle, state } from '../api'
 import { accFace, loadAccounts, mail, type Account } from '../mail/store'
 
 // Postfächer und Signatur richtet der Admin ein; hier sieht man sie nur. Bei Single richtet man sie hier selbst ein.
@@ -13,6 +13,8 @@ const admin = state.me.role === 'admin'
 onMounted(async () => { await loadAccounts(); trusted.value = await api('GET', '/api/mail/trust') })
 async function untrust(id: number) { await api('DELETE', `/api/mail/trust/${id}`); trusted.value = trusted.value.filter((t) => t.id !== id) }
 const teamText = (a: Account) => a.team.filter((m) => m.id !== state.me.id).map((m) => m.name.split(' ')[0]).join(' und ')
+// Gemeinsames Postfach: die anderen als Gesichter, die Namen im Hinweis
+const others = (a: Account) => a.team.filter((m) => m.id !== state.me.id)
 const signature = () => mail.accounts[0]?.signature ?? ''
 const router = useRouter()
 function editSig() { sessionStorage.setItem('ws.boxes.tab', 'sig'); router.push('/einstellungen/postfaecher') }
@@ -25,7 +27,8 @@ function editSig() { sessionStorage.setItem('ws.boxes.tab', 'sig'); router.push(
   <div class="group">
     <div v-for="a in mail.accounts" :key="a.id" class="prow">
       <span class="avatar" :style="accFace(a)">{{ a.name[0] }}</span>
-      <div class="w">{{ a.name }}<small>{{ a.address }}{{ a.shared ? (teamText(a) ? ' · gemeinsam mit ' + teamText(a) : ' · gemeinsam') : '' }}</small></div>
+      <div class="w">{{ a.name }}<small>{{ a.address }}{{ a.shared ? ' · gemeinsam' : '' }}</small></div>
+      <span v-if="a.shared && others(a).length" class="nfaces" :title="'Gemeinsam mit ' + teamText(a)"><i v-for="m in others(a).slice(0, others(a).length > 4 ? 3 : 4)" :key="m.id" :style="avStyle(m)">{{ m.name[0] }}</i><i v-if="others(a).length > 4" class="more">+{{ others(a).length - 3 }}</i></span>
       <span v-if="a.error" class="pill bad">Anmeldung fehlgeschlagen</span>
     </div>
     <div v-if="!mail.accounts.length" class="empty" style="height:150px"><Icon name="mail" /><b>Noch kein Postfach</b><span v-if="!admin">Dein Admin richtet deine Postfächer ein.</span></div>

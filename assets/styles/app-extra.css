@@ -916,3 +916,7 @@ button.tmin:disabled { cursor: default; }
 .pop .titem.sub { padding-left: 14px; }
 .bph .tsx, .tpldet .tstep .tsx { opacity: 1; }
 .tstep:has(textarea.tsin) > .tnum { margin-top: 12px; line-height: 18px; } .tstep:has(textarea.tsin) > .sask { margin-top: 7px; }
+.nfaces i.more { background: var(--fill-2); color: var(--muted); font-size: 9.5px; } .nshare .nfaces i { width: 20px; height: 20px; font-size: 9.5px; }
+.tfaces { flex: none; }
+/* Gesichter in Listen: Ring in der Farbe der Zeile */
+.trw .nfaces i, .nrow .nfaces i, .prow .nfaces i { border-color: var(--paper); } .trw.on .nfaces i, .nrow.on .nfaces i { border-color: var(--accent-soft); }

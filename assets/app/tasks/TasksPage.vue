@@ -87,13 +87,26 @@ watch(() => route.query, () => { if (tk.loaded && (route.query.neu || (route.que
 
 const doneN = (t: Task) => t.items.filter((x) => x.done).length
 const showAssignee = (t: Task) => !state.single && view.value === 'given' || view.value === 'done' || (t.assignee !== state.me.id && typeof view.value !== 'number')
+/** Wer beteiligt ist, als Gesichter: bei neuer Zuteilung von wem, sonst zuständig und Personen an Schritten (ohne mich in „Meine“) */
+function faces(t: Task) {
+  if (state.single) return { list: [], more: 0, label: '' }
+  let ids: number[]
+  if (needsMe(t)) ids = [t.owner]
+  else {
+    ids = [...new Set([t.assignee, ...t.items.map((x) => x.who).filter((x): x is number => x != null)])]
+    if (!showAssignee(t)) ids = ids.filter((id) => id !== state.me.id && id !== t.assignee)
+  }
+  const ms = ids.map((id) => member(id)).filter((m): m is NonNullable<typeof m> => !!m)
+  const label = (needsMe(t) ? 'Von ' : '') + ms.map((m) => (m.id === state.me.id ? 'dir' : m.first)).join(', ')
+  return { list: ms.slice(0, ms.length > 4 ? 3 : 4), more: ms.length > 4 ? ms.length - 3 : 0, label }
+}
 async function toggle(t: Task) {
   const was = t.done
   const r = await checkTask(t, 'all')
   if (r) toast(was ? 'Wieder offen' : 'Erledigt', async () => { await checkTask(r, 'all') })
 }
 const sub = (t: Task) => {
-  if (needsMe(t)) return `Von ${member(t.owner)?.first ?? 'jemandem'} · ${t.assignee === state.me.id && !t.accepted ? 'annehmen oder ablehnen' : 'Schritt annehmen oder ablehnen'}`
+  if (needsMe(t)) return t.assignee === state.me.id && !t.accepted ? 'Annehmen oder ablehnen' : 'Schritt annehmen oder ablehnen'
   if (t.stale && t.mode === 'open') return `seit ${t.stale} Wochen offen`
   return when(t)
 }
@@ -147,7 +160,7 @@ const sub = (t: Task) => {
               <b><i v-if="t.unseen" class="tnew" :class="t.unseen.k"></i>{{ t.title }}</b>
               <small :class="{ latetxt: t.late }">{{ sub(t) }}</small>
             </div>
-            <i v-if="showAssignee(t)" class="tav" :style="avStyle(member(t.assignee))" :title="member(t.assignee)?.first">{{ member(t.assignee)?.name[0] }}</i>
+            <span v-if="faces(t).list.length" class="nfaces tfaces" :title="faces(t).label"><i v-for="m in faces(t).list" :key="m.id" :style="avStyle(m)">{{ m.name[0] }}</i><i v-if="faces(t).more" class="more">+{{ faces(t).more }}</i></span>
             <em v-if="t.items.length" class="tcount">{{ doneN(t) }}/{{ t.items.length }}</em>
           </div>
         </div>

@@ -140,12 +140,15 @@ const metaLine = computed(() => {
   const by = n.updatedBy && n.updatedBy !== state.me.id && n.updatedByName ? ` von ${n.updatedByName}` : ''
   return `Geändert ${/^\d/.test(w) ? 'am ' + w : w}${by}`
 })
+// Mit wem geteilt: von wem (fremde Notiz), sonst alle oder ausgewählte Personen, ohne mich
+const shareIds = (n: NoteItem) => (!n.mine ? [n.owner] : n.all ? people.value.map((p) => p.id).filter((id) => id !== state.me.id) : n.with.filter((id) => id !== state.me.id))
 // Teilen-Chip: Gesichter und Kurztext
 const chip = computed(() => {
   const n = cur.value; if (!n || n.id < 0) return null
-  const ids = !n.mine ? [n.owner] : n.all ? people.value.map((p) => p.id).filter((id) => id !== state.me.id) : n.with.filter((id) => id !== state.me.id)
-  return { faces: ids.slice(0, 3).map(person).filter(Boolean) as Person[], label: shareText(n) || 'Privat' }
+  return { faces: shareIds(n).slice(0, 3).map(person).filter(Boolean) as Person[], label: shareText(n) || 'Privat' }
 })
+// Liste: Gesichter statt Text, höchstens 4, dann „+n“
+const rowFaces = (n: NoteItem) => { const l = shareIds(n).map(person).filter(Boolean) as Person[]; return { faces: l.slice(0, l.length > 4 ? 3 : 4), more: l.length > 4 ? l.length - 3 : 0 } }
 // Am Handy: beim Schreiben Leiste unten ausblenden, Formatleiste sitzt über der Tastatur
 const typing = ref(false)
 watch(typing, (t) => document.body.classList.toggle('ntyping', t))
@@ -195,7 +198,7 @@ async function remove() {
           <div v-for="n in g.items" :key="n.id" class="nrow" :class="{ on: n.id === cur?.id }" @click="open(n)">
             <div class="nt"><b>{{ (n.id === cur?.id ? title.trim() : n.title) || 'Ohne Titel' }}</b><small>{{ dateShort(n.updatedAt) }}</small></div>
             <p>{{ (n.id === cur?.id ? plain(body) : n.preview) || 'Kein Text' }}</p>
-            <span v-if="shareText(n)" class="nshare"><Icon name="people" />{{ shareText(n) }}</span>
+            <span v-if="shareText(n)" class="nshare" :title="shareText(n)"><span class="nfaces"><i v-for="p in rowFaces(n).faces" :key="p.id" :style="avStyle(p)">{{ p.name[0] }}</i><i v-if="rowFaces(n).more" class="more">+{{ rowFaces(n).more }}</i></span></span>
           </div>
         </div>
       </template>
