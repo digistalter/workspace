@@ -183,7 +183,9 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width
 .hempty { display: flex; align-items: center; gap: 10px; padding: 16px 0 8px; font-size: 13.5px; color: var(--muted); }
 @media (min-width: 1280px) {
   .contacts .cdetail:has(.cwrap) { overflow: hidden; }
-  .contacts .cwrap { display: grid; grid-template-columns: minmax(0, 1fr) 380px; }
+  .contacts .cwrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  /* Kontakte: Liste, Angaben und Verlauf je ein Drittel */
+  .content.contacts:not(.notes) { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
   .contacts .cinfo { overflow: auto; }
   .contacts .chist { overflow: auto; margin: 0; padding: 20px 24px 24px; border: 0; border-left: 1px solid var(--line-soft); border-radius: 0; box-shadow: none; }
 }
@@ -921,3 +923,5 @@ button.tmin:disabled { cursor: default; }
 /* Gesichter in Listen: Ring in der Farbe der Zeile */
 .trw .nfaces i, .nrow .nfaces i, .prow .nfaces i { border-color: var(--paper); } .trw.on .nfaces i, .nrow.on .nfaces i { border-color: var(--accent-soft); }
 .tpldet .tdprops { align-items: end; } .tpldet .tdprops .tpluse { margin-bottom: 16px; }
+/* Notizen-Liste: eine Zeile mit Titel, Gesichtern und Datum */
+.nrow .nt { align-items: center; min-height: 24px; } .nrow .nt .nfaces { flex: none; } .nrow .nt .nfaces i { width: 20px; height: 20px; font-size: 9.5px; }

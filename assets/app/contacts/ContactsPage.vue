@@ -80,7 +80,13 @@ const timeline = computed(() => {
 const who = computed(() => sel.value?.firstName || sel.value?.name || '')
 const mailMeta = (m: DMail) => `${m.special === 'se' ? 'An' : 'Von'} ${who.value} · ${m.accountName}`
 const histEmpty = computed(() => (hf.value === 'mails' ? 'Noch keine Mails' : hf.value === 'events' ? 'Keine Termine' : 'Noch keine Mails oder Termine'))
-onMounted(async () => { loadPeople(); await load(); openPending() })
+onMounted(async () => { loadPeople(); await load(); openPending(); pickFirst() })
+// Breite Ansicht: immer ein Kontakt geöffnet, anfangs der erste (am Handy bleibt die Liste stehen)
+function pickFirst() {
+  if (!window.matchMedia('(min-width: 761px)').matches) return
+  if (sel.value && shown.value.includes(sel.value)) return
+  if (shown.value.length) pick(shown.value[0])
+}
 // Aus der Suche geöffnet
 function openPending() {
   if (route.query.id) { spot.contact = Number(route.query.id); router.replace('/kontakte') }
@@ -90,7 +96,7 @@ watch(() => state.tour == null, (ended) => { if (ended && list.value.some((c) =>
 const shown = computed(() => {
   return list.value.filter((c) => filter.value === 'all' || (filter.value === 'shared') === c.shared)
 })
-function setFilter(f: 'all' | 'shared' | 'mine') { filter.value = f; pref.set('ws.contacts.filter', f) }
+function setFilter(f: 'all' | 'shared' | 'mine') { filter.value = f; pref.set('ws.contacts.filter', f); pickFirst() }
 const empty = computed(() => (filter.value === 'shared' ? ['people', 'Noch keine gemeinsamen Kontakte'] : filter.value === 'mine' ? ['book', 'Keine privaten Kontakte'] : ['book', 'Noch keine Kontakte']))
 
 // Bearbeiten und anlegen

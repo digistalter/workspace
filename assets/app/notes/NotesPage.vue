@@ -196,9 +196,7 @@ async function remove() {
         <div class="ngh">{{ g.label }}</div>
         <div class="ngroup">
           <div v-for="n in g.items" :key="n.id" class="nrow" :class="{ on: n.id === cur?.id }" @click="open(n)">
-            <div class="nt"><b>{{ (n.id === cur?.id ? title.trim() : n.title) || 'Ohne Titel' }}</b><small>{{ dateShort(n.updatedAt) }}</small></div>
-            <p>{{ (n.id === cur?.id ? plain(body) : n.preview) || 'Kein Text' }}</p>
-            <span v-if="shareText(n)" class="nshare" :title="shareText(n)"><span class="nfaces"><i v-for="p in rowFaces(n).faces" :key="p.id" :style="avStyle(p)">{{ p.name[0] }}</i><i v-if="rowFaces(n).more" class="more">+{{ rowFaces(n).more }}</i></span></span>
+            <div class="nt"><b>{{ (n.id === cur?.id ? title.trim() : n.title) || 'Ohne Titel' }}</b><span v-if="shareText(n)" class="nfaces" :title="shareText(n)"><i v-for="p in rowFaces(n).faces" :key="p.id" :style="avStyle(p)">{{ p.name[0] }}</i><i v-if="rowFaces(n).more" class="more">+{{ rowFaces(n).more }}</i></span><small>{{ dateShort(n.updatedAt) }}</small></div>
           </div>
         </div>
       </template>
