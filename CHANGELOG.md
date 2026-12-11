@@ -17,7 +17,7 @@
 - **Aufwand:** Aufgaben haben ein Feld für die tatsächlich gearbeitete Zeit, z. B. 1:30 oder 1,5h. Eintragen kann nur, wem die Aufgabe oder der Schritt zugewiesen ist. Mit Schritten steht der Aufwand je Schritt, die Aufgabe zeigt die Summe.
 - **App-Symbol:** ein Ring um eine Scheibe auf weißem Grund, in der Farbe deines Workspace. Änderst du die Farbe, laden Geräte das Symbol neu.
 - **Gesichter statt Namen:** Wer an einer Aufgabe beteiligt ist, mit wem eine Notiz geteilt ist und wer ein gemeinsames Postfach nutzt, zeigen die Listen als Avatare; die Namen stehen im Hinweis beim Zeigen.
-- **Gleiche Spalten:** E-Mail, Aufgaben, Kontakte und Notizen haben dieselben Spaltenbreiten, damit jede Liste an derselben Stelle steht.
+- **Gleiche Spalten:** E-Mail, Aufgaben, Kontakte und Notizen haben dieselben Spaltenbreiten, damit jede Liste an derselben Stelle steht. Eine geöffnete Aufgabe hat keine eigene Seitenspalte mehr: Fällig, Zuständig und Aufwand stehen als Leiste unter dem Titel, der Verlauf unten.
 - **Terminlinks in der Seitenleiste:** mit Farbfeld wie Arten und Workspace, in der Farbe des Workspace.
 - **E-Mail-Regeln:** Der Schalter steht vorn in der Zeile, alle Knöpfe sind gleich breit.
 - **Keine Kursivschrift:** Texte, Zähler und Avatare stehen überall gerade; Zähler wie bei „Vergeben“ haben Abstand zum Text. Kursiv bleibt nur, was du selbst in Notizen oder Mails so formatierst.

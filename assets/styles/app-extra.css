@@ -785,14 +785,14 @@ form:has(.bkkinds input[value=phone]:checked) .bkphone input::placeholder { colo
 .npick .pnew { border-top: 1px solid var(--line-soft); color: var(--accent-ink); } .npick .pnew .ic svg { width: 16px; height: 16px; }
 .nchip.ntask { text-decoration: none; padding-left: 10px; } .nchip.ntask .ic { margin-left: 0; }
 
-/* Mittlere Breite: Ansichten oben in der Liste, Leiste der Aufgabe unter dem Titel */
-@media (max-width: 1279px) {
-  .tdgrid { align-content: start; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; grid-template-areas: "title" "props" "body" "log"; }
-  .tdgrid::after { display: none; }
-  .tdprops { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0 16px; padding: 18px 28px 0 64px; }
-  .tdlog { padding: 0 28px 32px 64px; }
-  .tdbody { padding-bottom: 20px; }
-}
+/* Aufgabe in einer Spalte: Fällig, Zuständig usw. als Leiste unter dem Titel, Verlauf unten */
+.tdgrid { align-content: start; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; grid-template-areas: "title" "props" "body" "log"; }
+.tdgrid::after { display: none; }
+.tdprops { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 0 16px; padding: 18px 28px 0 64px; }
+.tdlog { padding: 0 28px 32px 64px; }
+.tdbody { padding-bottom: 20px; }
+.tdprops .pblocks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; } .tdprops .pblocks .blkc { width: auto; min-width: 180px; }
+.tdprops:has(.pblocks) .pg:has(.pblocks) { grid-column: 1 / -1; }
 @media (max-width: 1180px) {
   .content.taskpage { grid-template-columns: var(--col2) minmax(0, 1fr); }
   .content.taskpage .tside2 { display: none; }
@@ -920,3 +920,4 @@ button.tmin:disabled { cursor: default; }
 .tfaces { flex: none; }
 /* Gesichter in Listen: Ring in der Farbe der Zeile */
 .trw .nfaces i, .nrow .nfaces i, .prow .nfaces i { border-color: var(--paper); } .trw.on .nfaces i, .nrow.on .nfaces i { border-color: var(--accent-soft); }
+.tpldet .tdprops { align-items: end; } .tpldet .tdprops .tpluse { margin-bottom: 16px; }
