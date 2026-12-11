@@ -923,5 +923,6 @@ button.tmin:disabled { cursor: default; }
 /* Gesichter in Listen: Ring in der Farbe der Zeile */
 .trw .nfaces i, .nrow .nfaces i, .prow .nfaces i { border-color: var(--paper); } .trw.on .nfaces i, .nrow.on .nfaces i { border-color: var(--accent-soft); }
 .tpldet .tdprops { align-items: end; } .tpldet .tdprops .tpluse { margin-bottom: 16px; }
-/* Notizen-Liste: eine Zeile mit Titel, Gesichtern und Datum */
-.nrow .nt { align-items: center; min-height: 24px; } .nrow .nt .nfaces { flex: none; } .nrow .nt .nfaces i { width: 20px; height: 20px; font-size: 9.5px; }
+/* Notizen-Liste: Titel und Datum, darunter die Gesichter */
+.nrow .nt { align-items: center; min-height: 24px; }
+.nrow > .nfaces { display: flex; margin-top: 4px; } .nrow > .nfaces i { width: 20px; height: 20px; font-size: 9.5px; }
