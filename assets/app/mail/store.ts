@@ -94,13 +94,14 @@ export async function loadList(quiet = false) {
   } finally { if (n === seq) mail.loading = false }
 }
 
-export async function openThread(t: Thread, images = false) {
+/** peek: automatisch geöffnet, bleibt ungelesen, bis man die Mail selbst anklickt */
+export async function openThread(t: Thread, images = false, peek = false) {
   mail.cur = t.thread; mail.reading = true; mail.sel = []
   if (!images) mail.images = false
-  const r = await api<Open>('GET', `/api/mail/${mail.acct}/thread?folder=${encodeURIComponent(mail.folder)}&uids=${t.uids.join(',')}${images ? '&images=1' : ''}`)
+  const r = await api<Open>('GET', `/api/mail/${mail.acct}/thread?folder=${encodeURIComponent(mail.folder)}&uids=${t.uids.join(',')}${images ? '&images=1' : ''}${peek ? '&peek=1' : ''}`)
   if (mail.cur !== t.thread) return
   mail.open = r
-  if (t.unreadCount) {
+  if (t.unreadCount && !peek) {
     t.unreadCount = 0; t.seen = true
     const f = folderOf(mail.folder); if (f) f.unread = Math.max(0, f.unread - 1)
     const a = account(); if (a && f?.special === 'in') a.unread = Math.max(0, a.unread - 1)

@@ -14,7 +14,7 @@ const src = c.src
 const msgs = src?.messages ?? []
 const last: Msg | undefined = msgs[msgs.length - 1]
 const re = c.mode === 'reply' || c.mode === 'replyall'
-const title = { new: 'Neue Mail', reply: 'Antworten', replyall: 'Allen antworten', forward: 'Weiterleiten', draft: 'Entwurf' }[c.mode]
+const title = { new: 'Neue E-Mail', reply: 'Antworten', replyall: 'Allen antworten', forward: 'Weiterleiten', draft: 'Entwurf' }[c.mode]
 const esc = (s: string) => s.replace(/[&<>"]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[x]!)
 const mine = mail.accounts.map((a) => a.address)
 

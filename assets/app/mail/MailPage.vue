@@ -98,6 +98,11 @@ onMounted(async () => {
 })
 onUnmounted(() => { if (mail.acct === SAMPLE_ACCT) Object.assign(mail, { accounts: [], acct: 0, folders: [], threads: [], total: 0 }); window.clearInterval(poll); document.removeEventListener('keydown', onKey); document.removeEventListener('click', closeCtx); mqCompact.removeEventListener('change', onMq); mqMedium.removeEventListener('change', onMq); mqNarrow.removeEventListener('change', onMq) })
 watch(ownOpen, (v) => pref.set('ws.mail.own', v ? '1' : '0'))
+// Breite Ansicht: immer eine Unterhaltung geöffnet, sonst die erste der Liste. Sie bleibt ungelesen, bis man sie anklickt.
+watch(() => [loaded.value, narrow.value, mail.loading, mail.cur, mail.sel.length, mail.threads[0]?.thread], () => {
+  if (!loaded.value || narrow.value || mail.loading || mail.cur || mail.sel.length || !mail.threads.length || mail.acct === SAMPLE_ACCT) return
+  openThread(mail.threads[0], false, true)
+}, { flush: 'post' })
 
 function closeCtx() { ctx.value = null }
 // „Immer so einsortieren …“: Regel mit dem Absender vorausgefüllt. Bei Freemail-Adressen die Adresse, sonst die Domain.
@@ -225,7 +230,7 @@ async function onSent() { await Promise.all([loadList(true), loadFolders()]); if
 
 <template>
   <div class="hb">
-    <IconButton v-if="medium" icon="burger" title="Ordner und Konten" @click="drawer = true" /><button v-if="!narrow && mail.accounts.length" type="button" class="btn sug hcompose" data-tour="compose" @click="compose('new')"><Icon name="pen" /> Neue Mail</button><span v-if="narrow" class="t">{{ acc ? folderName(folderOf(mail.folder)) : '' }}</span>
+    <IconButton v-if="medium" icon="burger" title="Ordner und Konten" @click="drawer = true" /><button v-if="!narrow && mail.accounts.length" type="button" class="btn sug hcompose" data-tour="compose" @click="compose('new')"><Icon name="plus" /> Neue E-Mail</button><span v-if="narrow" class="t">{{ acc ? folderName(folderOf(mail.folder)) : '' }}</span>
     <span class="spacer"></span>
     <IconButton icon="search" title="Suchen (Strg+K)" @click="spot.open = true" />
     <slot name="user" />
@@ -374,7 +379,7 @@ async function onSent() { await Promise.all([loadList(true), loadFolders()]); if
     </div>
     <div v-else class="reader"><div class="empty"><Icon name="mail" /><b>Keine Unterhaltung ausgewählt</b></div></div>
 
-    <button v-if="narrow && !mail.reading" type="button" class="fab" title="Neue Mail" @click="compose('new')"><Icon name="pen" /></button>
+    <button v-if="narrow && !mail.reading" type="button" class="fab" title="Neue E-Mail" aria-label="Neue E-Mail" @click="compose('new')"><Icon name="plus" /></button>
   </div>
 
   <Teleport to="body"><div v-if="ctx" class="menu ctx" :class="{ flip: ctx.x > ctxW - 480, low: ctx.y > ctxH / 2 }" :style="{ left: ctx.x + 'px', top: ctx.y + 'px' }" @click.stop>

@@ -23,7 +23,8 @@ async function load() {
   list.value = await api<NoteItem[]>('GET', '/api/notes')
   if (tourOn() && !list.value.length) list.value = sampleNotes()
 }
-onMounted(async () => { people.value = await api<Person[]>('GET', '/api/notes/people'); await load(); openPending() })
+onMounted(async () => { people.value = await api<Person[]>('GET', '/api/notes/people'); await load(); openPending(); ready.value = true })
+const ready = ref(false)
 // Aus der Schnellsuche geöffnet
 function openPending() { const id = spot.note; if (!id) return; spot.note = 0; const n = list.value.find((x) => x.id === id); if (n) { setFilter('all'); open(n) } }
 watch(() => spot.note, (id) => { if (id && list.value.length) openPending() })
@@ -73,12 +74,27 @@ const locked = computed(() => !!cur.value?.editing)
 let timer = 0, poll = 0, applying = false
 
 function fill(n: NoteItem) { applying = true; cur.value = n; title.value = n.title; body.value = n.body ?? ''; dirty.value = false; nextTick(() => { applying = false }) }
+let opening = 0
 async function open(n: NoteItem) {
   if (cur.value?.id === n.id) return
-  await leave()
-  if (n.id < 0) { fill({ ...n, body: `<p>${n.preview ?? ''}</p>` }); return }
-  fill(await api<NoteItem>('GET', `/api/notes/${n.id}`))
+  opening++
+  try {
+    await leave()
+    if (n.id < 0) { fill({ ...n, body: `<p>${n.preview ?? ''}</p>` }); return }
+    fill(await api<NoteItem>('GET', `/api/notes/${n.id}`))
+  } finally { opening-- }
 }
+// Breite Ansicht: immer eine Notiz geöffnet, sonst die erste der Liste (am Handy bleibt die Liste stehen)
+let picking = false
+async function pickFirst() {
+  if (!ready.value || picking || opening || !window.matchMedia('(min-width: 761px)').matches) return
+  if (cur.value && shown.value.some((n) => n.id === cur.value!.id)) return
+  const first = groups.value[0]?.items[0]
+  if (!first) return
+  picking = true
+  try { await open(first) } finally { picking = false }
+}
+watch(() => [ready.value, cur.value?.id ?? 0, shown.value.map((n) => n.id).join()], () => { pickFirst() }, { flush: 'post' })
 /** Vor dem Wechsel: offene Änderungen speichern, leere eigene Notiz verwerfen, Sperre freigeben */
 async function leave() {
   const n = cur.value
@@ -126,11 +142,14 @@ function flushOnUnload() { if (cur.value && dirty.value) { save() } }
 
 async function create() {
   if (tourOn()) return
-  await leave()
-  const n = await api<NoteItem>('POST', '/api/notes', { title: '', body: '' })
-  list.value = [{ ...n, preview: '' }, ...list.value]
-  if (filter.value === 'shared') setFilter('all')
-  fill(n)
+  opening++
+  try {
+    await leave()
+    const n = await api<NoteItem>('POST', '/api/notes', { title: '', body: '' })
+    list.value = [{ ...n, preview: '' }, ...list.value]
+    if (filter.value === 'shared') setFilter('all')
+    fill(n)
+  } finally { opening-- }
   nextTick(() => titleEl.value?.focus())
 }
 

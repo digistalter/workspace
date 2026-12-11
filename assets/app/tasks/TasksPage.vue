@@ -84,6 +84,15 @@ function fromRoute() {
   select(t)
 }
 watch(() => route.query, () => { if (tk.loaded && (route.query.neu || (route.query.id && Number(route.query.id) !== selId.value))) fromRoute() })
+// Breite Ansicht: immer ein Eintrag geöffnet, sonst der erste der Liste (am Handy bleibt die Liste stehen)
+function pickFirst() {
+  if (!tk.loaded || draft.value || tplDraft.value || route.query.neu || !window.matchMedia('(min-width: 761px)').matches) return
+  if (view.value === 'tpl') { if (!selTpl.value && tk.templates.length) openTpl(tk.templates[0]); return }
+  const flat = groups.value.flatMap((g) => g.list)
+  if (sel.value && flat.includes(sel.value)) return
+  if (flat.length) select(flat[0])
+}
+watch(() => [tk.loaded, view.value, selId.value, selTpl.value, draft.value, tplDraft.value, tk.templates.length, groups.value.map((g) => g.list.length).join()], () => pickFirst(), { flush: 'post' })
 
 const doneN = (t: Task) => t.items.filter((x) => x.done).length
 const showAssignee = (t: Task) => !state.single && view.value === 'given' || view.value === 'done' || (t.assignee !== state.me.id && typeof view.value !== 'number')

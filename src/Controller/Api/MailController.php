@@ -216,10 +216,12 @@ final class MailController extends ApiBase
         $folder = (string) $r->query->get('folder', 'INBOX');
         $uids = array_map('intval', explode(',', (string) $r->query->get('uids', '')));
         $images = $r->query->getBoolean('images');
+        // peek: nur ansehen (automatisch geöffnet), nicht als gelesen markieren
+        $peek = $r->query->getBoolean('peek');
         $trusted = array_map(static fn (TrustedSender $t) => $t->getAddress(), $this->em->getRepository(TrustedSender::class)->findBy(['member' => $this->me()]));
         $msgs = [];
         foreach ($uids as $uid) {
-            $m = $g->message($a, $folder, $uid, true);
+            $m = $g->message($a, $folder, $uid, !$peek);
             if (null !== $m) {
                 $m['folder'] = $folder;
                 $msgs[] = $m;
