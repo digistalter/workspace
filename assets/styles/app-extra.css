@@ -153,7 +153,10 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width
 @media (max-width: 760px) {
   .content.contacts { grid-template-columns: minmax(0, 1fr); }
   .contacts.reading .clist { display: none; } .contacts:not(.reading) .cdetail { display: none; }
-  .cdetail .rtool { display: flex; } .cback { display: inline-flex; } .cbody { padding: 16px; }
+  .cback { display: inline-flex; } .cbody { padding: 16px; }
+  .cbar { height: 56px; padding: 0 8px; gap: 4px; position: sticky; top: 0; z-index: 3; background: var(--surface); }
+  .contacts .cbody.cinfo { padding: 6px 16px 8px; }
+  .chero h2, .contacts .chero h2 { font-size: 24px; }
 }
 @media (max-width: 760px) { .cacts .cedit { display: none; } .cacts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } .cacts .btn { justify-content: center; } }
 /* Kontakt rechts: Abstände wie im Lesebereich der E-Mail */
@@ -181,18 +184,20 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width
 .hrow.hsoon { margin: 2px 0; padding: 10px 12px; background: var(--accent-soft); } .hrow.hsoon:hover { background: var(--accent-soft); box-shadow: inset 0 0 0 1px rgba(233, 84, 32, .25); }
 .hsoon small { color: var(--accent-ink); } .hsoon .hic.ev { background: var(--paper); }
 .hempty { display: flex; align-items: center; gap: 10px; padding: 16px 0 8px; font-size: 13.5px; color: var(--muted); }
-@media (min-width: 1280px) {
-  .contacts .cdetail:has(.cwrap) { overflow: hidden; }
-  .contacts .cwrap { display: grid; grid-template-columns: var(--col2) minmax(0, 1fr); }
-  /* Kontakte: Liste und Angaben so breit wie die ersten beiden Spalten bei Aufgaben und E-Mail, der Verlauf füllt den Rest */
-  .contacts .cinfo { overflow: auto; }
-  .contacts .chist { overflow: auto; margin: 0; padding: 20px 24px 24px; border: 0; border-left: 1px solid var(--line-soft); border-radius: 0; box-shadow: none; }
-}
+/* Kontakt wie eine Notiz: Leiste oben, großer Name, darunter Angaben und Verlauf in einer Spalte */
+.cbar { display: flex; align-items: center; gap: 8px; width: 100%; padding: 12px 32px 0; flex: none; }
+.contacts .cbody.cinfo { padding: 18px 32px 8px; }
+.chero { gap: 18px; margin-bottom: 18px; }
+.chero h2, .contacts .chero h2 { font-size: 30px; line-height: 1.2; font-weight: 700; letter-spacing: -.015em; margin: 0; }
+.chero .w small { display: block; margin-top: 4px; font-size: 12.5px; }
+.contacts .avatar.xl { width: 64px; height: 64px; font-size: 26px; }
+.contacts .chist { margin: 0; padding: 18px 32px 48px; background: none; border: 0; border-radius: 0; box-shadow: none; }
+.contacts .chh { margin-top: 6px; }
 @media (max-width: 760px) {
   .ctabs { display: block; margin: 0 0 14px; } .ctabs .vseg { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
   .ct-info .chist, .ct-hist .cpinfo { display: none; }
   .ct-hist .cinfo { padding-bottom: 0; } .ctabs { margin-bottom: 12px; }
-  .chist { margin: 0 12px 20px; padding-top: 6px; } .chh { display: none; }
+  .chist, .contacts .chist { margin: 0; padding: 6px 16px 96px; } .chh { display: none; }
 }
 
 /* Spalten in allen Bereichen gleich breit: erste Spalte (Ordner, Ansichten oder Liste), Liste daneben */

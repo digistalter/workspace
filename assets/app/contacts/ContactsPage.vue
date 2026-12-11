@@ -23,6 +23,12 @@ const load = async () => { list.value = await api<Contact[]>('GET', '/api/contac
 // Auswahl rechts: Angaben, letzte Mails, nächste Termine
 const selId = ref<number | null>(null)
 const sel = computed(() => list.value.find((c) => c.id === selId.value) ?? null)
+// Unter dem Namen wie bei Notizen: Firma und wer zuletzt geändert hat
+const heroMeta = computed(() => {
+  const c = sel.value; if (!c) return ''
+  const by = c.shared && c.byName ? `Geändert von ${c.by === state.me.id ? 'dir' : c.byName} · ${when(c.at)}` : c.shared && c.source ? `Aus dem gemeinsamen Postfach „${c.source}“` : ''
+  return [c.company && c.company !== c.name ? c.company : '', by].filter(Boolean).join(' · ')
+})
 interface DMail { account: number; accountName: string; folder: string; special: string; thread: string; uids: number[]; uid: number; subject: string; from: string; fromAddr: string; to: { name: string; addr: string }[]; date: string; seen: boolean; att: boolean; count: number; unreadCount: number; messageId: string; references: string[] }
 interface DEvent { id: number; occ: string; title: string; start: string; allDay: boolean; past?: boolean }
 const details = ref<null | { mails: DMail[]; events: DEvent[] }>(null)
@@ -175,17 +181,21 @@ const byLine = computed(() => { const c = ed.value?.c; if (!c?.shared) return ''
     </div>
 
     <div v-if="sel" class="cdetail" :class="'ct-' + tab">
-      <div class="rtool"><IconButton class="cback" icon="back" title="Zurück" @click="selId = null" /><span style="flex:1"></span><IconButton icon="pen" title="Bearbeiten" @click="open(sel)" /></div>
+      <div class="cbar">
+        <IconButton class="cback" icon="back" title="Zurück" @click="selId = null" />
+        <span class="nfill"></span>
+        <button v-if="!state.single" type="button" class="nchip" title="Bearbeiten" @click="open(sel)"><Icon :name="sel.shared ? 'people' : 'lock'" />{{ sel.shared ? 'Für alle im Workspace' : 'Privat' }}</button>
+        <IconButton icon="pen" title="Bearbeiten" @click="open(sel)" />
+      </div>
       <div class="cwrap">
         <div class="cbody cinfo">
           <div class="chero">
             <span class="avatar xl" :style="faceFor(sel.address, colorFor(sel.name))">{{ sel.name[0]?.toUpperCase() }}</span>
-            <div class="w"><h2>{{ sel.name }}</h2><small>{{ [sel.company && sel.company !== sel.name ? sel.company : '', state.single ? '' : sel.shared ? 'Gemeinsamer Kontakt' : 'Privater Kontakt'].filter(Boolean).join(' · ') }}</small></div>
+            <div class="w"><h2>{{ sel.name }}</h2><small v-if="heroMeta">{{ heroMeta }}</small></div>
           </div>
           <div class="cacts">
             <button type="button" class="btn sug" @click="write(sel)"><Icon name="send" /> Mail schreiben</button>
             <a v-if="sel.phone" class="btn" :href="telHref(sel.phone)"><Icon name="phone" /> Anrufen</a>
-            <button type="button" class="btn cedit" @click="open(sel)"><Icon name="pen" /> Bearbeiten</button>
           </div>
           <div class="ctabs"><span class="vseg"><button type="button" :class="{ on: tab === 'info' }" @click="tab = 'info'">Angaben</button><button type="button" :class="{ on: tab === 'hist' }" @click="tab = 'hist'">Verlauf</button></span></div>
           <div class="cpinfo">
@@ -196,7 +206,6 @@ const byLine = computed(() => { const c = ed.value?.c; if (!c?.shared) return ''
               <div v-if="sel.birthday" class="prow"><Icon name="cake" /><div class="w">Geburtstag<small>{{ bdayText(sel.birthday) }}</small></div></div>
             </div>
             <template v-if="sel.note"><div class="gt">Notiz</div><div class="group"><p class="cnote">{{ sel.note }}</p></div></template>
-            <p v-if="sel.shared && (sel.byName || sel.source)" class="small muted" style="margin:14px 2px 0">{{ sel.byName ? `Zuletzt geändert von ${sel.by === state.me.id ? 'dir' : sel.byName} · ${when(sel.at)}` : `Aus dem gemeinsamen Postfach „${sel.source}“` }}</p>
           </div>
         </div>
         <aside class="chist">
