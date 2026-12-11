@@ -19,14 +19,14 @@ final class WebAppTest extends WorkspaceTestCase
         self::assertCount(4, $m['icons']);
 
         // Symbole entstehen aus der Farbe des Workspace
-        foreach ([...array_column($m['icons'], 'src'), '/app-icon/apple-180.png'] as $src) {
+        foreach ([...array_column($m['icons'], 'src'), '/app-symbol/apple-180.png'] as $src) {
             $this->client->request('GET', $src);
             self::assertResponseIsSuccessful();
             $info = (array) getimagesizefromstring((string) file_get_contents($this->client->getResponse()->getFile()->getPathname()));
             $size = (int) preg_replace('/\D/', '', (string) preg_replace('/\.png.*$/', '', (string) strrchr((string) parse_url($src, \PHP_URL_PATH), '-')));
             self::assertSame([$size, $size, 'image/png'], [$info[0], $info[1], $info['mime']]);
         }
-        $this->client->request('GET', '/app-icon/any-77.png');
+        $this->client->request('GET', '/app-symbol/any-77.png');
         self::assertResponseStatusCodeSame(404);
     }
 

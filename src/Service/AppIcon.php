@@ -38,7 +38,7 @@ final class AppIcon
     /** Adresse einer PNG-Fassung; die Farbe gehört dazu, damit Geräte nach einem Wechsel neu laden */
     public static function png(string $kind, int $size, string $accent = Theme::DEFAULT): string
     {
-        return '/app-icon/'.$kind.'-'.$size.'.png?v='.self::VERSION.'&c='.ltrim(self::accent($accent), '#');
+        return '/app-symbol/'.$kind.'-'.$size.'.png?v='.self::VERSION.'&c='.ltrim(self::accent($accent), '#');
     }
 
     public static function svg(string $accent = Theme::DEFAULT): string

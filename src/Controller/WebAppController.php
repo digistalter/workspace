@@ -24,7 +24,7 @@ final class WebAppController extends AbstractController
     ) {}
 
     /** App-Symbol als PNG in der Farbe des Workspace; einmal berechnet, dann aus dem Zwischenspeicher */
-    #[Route('/app-icon/{kind}-{size}.png', requirements: ['kind' => 'any|maskable|apple', 'size' => '180|192|512'], methods: ['GET'])]
+    #[Route('/app-symbol/{kind}-{size}.png', requirements: ['kind' => 'any|maskable|apple', 'size' => '180|192|512'], methods: ['GET'])]
     public function icon(string $kind, int $size): Response
     {
         $accent = $this->ws->accent();
