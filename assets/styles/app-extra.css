@@ -183,8 +183,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width
 .hempty { display: flex; align-items: center; gap: 10px; padding: 16px 0 8px; font-size: 13.5px; color: var(--muted); }
 @media (min-width: 1280px) {
   .contacts .cdetail:has(.cwrap) { overflow: hidden; }
-  .contacts .cwrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  /* Kontakte: Liste wie überall in der ersten Spalte, Angaben und Verlauf teilen sich den Rest */
+  .contacts .cwrap { display: grid; grid-template-columns: var(--col2) minmax(0, 1fr); }
+  /* Kontakte: Liste und Angaben so breit wie die ersten beiden Spalten bei Aufgaben und E-Mail, der Verlauf füllt den Rest */
   .contacts .cinfo { overflow: auto; }
   .contacts .chist { overflow: auto; margin: 0; padding: 20px 24px 24px; border: 0; border-left: 1px solid var(--line-soft); border-radius: 0; box-shadow: none; }
 }
@@ -196,7 +196,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width
 }
 
 /* Spalten in allen Bereichen gleich breit: erste Spalte (Ordner, Ansichten oder Liste), Liste daneben */
-:root { --col1: 280px; --col2: 344px; }
+:root { --col1: 280px; --col2: 280px; }
 .mail { grid-template-columns: var(--col1) var(--col2) minmax(0, 1fr); }
 .cal { grid-template-columns: var(--col1) minmax(0, 1fr); }
 .set { grid-template-columns: var(--col1) minmax(0, 1fr); }
