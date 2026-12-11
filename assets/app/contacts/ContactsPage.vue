@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { faceFor, loadPeople } from '../people'
+import { faceFor, loadPeople, team, type Person } from '../people'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Icon from '../components/Icon.vue'
 import { spot } from '../search'
 import IconButton from '../components/IconButton.vue'
 import AppDialog from '../components/AppDialog.vue'
-import { api, ApiError, state, toast, when, pref } from '../api'
+import { api, ApiError, avStyle, state, toast, when, pref } from '../api'
 import { sampleContacts, tourOn } from '../sample'
 import { colorFor, mail, openHit, shortDate } from '../mail/store'
 import { cal } from '../cal/store'
@@ -23,6 +23,12 @@ const load = async () => { list.value = await api<Contact[]>('GET', '/api/contac
 // Auswahl rechts: Angaben, letzte Mails, nächste Termine
 const selId = ref<number | null>(null)
 const sel = computed(() => list.value.find((c) => c.id === selId.value) ?? null)
+// Wer den Kontakt sieht, als Avatare wie bei Notizen: gemeinsam alle (ich zuerst), privat nur ich
+const seenBy = computed(() => {
+  const me = team.find((p) => p.id === state.me.id)
+  const l = (sel.value?.shared ? [...(me ? [me] : []), ...team.filter((p) => p.id !== state.me.id)] : me ? [me] : []) as Person[]
+  return { faces: l.slice(0, l.length > 4 ? 3 : 4), more: l.length > 4 ? l.length - 3 : 0 }
+})
 // Unter dem Namen wie bei Notizen: Firma und wer zuletzt geändert hat
 const heroMeta = computed(() => {
   const c = sel.value; if (!c) return ''
@@ -184,7 +190,9 @@ const byLine = computed(() => { const c = ed.value?.c; if (!c?.shared) return ''
       <div class="cbar">
         <IconButton class="cback" icon="back" title="Zurück" @click="selId = null" />
         <span class="nfill"></span>
-        <button v-if="!state.single" type="button" class="nchip" title="Bearbeiten" @click="open(sel)"><Icon :name="sel.shared ? 'people' : 'lock'" />{{ sel.shared ? 'Für alle im Workspace' : 'Privat' }}</button>
+        <button v-if="!state.single && seenBy.faces.length" type="button" class="nchip only" :title="(sel.shared ? 'Für alle im Workspace' : 'Privat') + ' – Bearbeiten'" :aria-label="sel.shared ? 'Für alle im Workspace' : 'Privat'" @click="open(sel)">
+          <span class="nfaces"><i v-for="p in seenBy.faces" :key="p.id" :style="avStyle(p)">{{ p.name[0] }}</i><i v-if="seenBy.more" class="more">+{{ seenBy.more }}</i></span>
+        </button>
         <IconButton icon="pen" title="Bearbeiten" @click="open(sel)" />
       </div>
       <div class="cwrap">
