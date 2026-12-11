@@ -9,7 +9,7 @@ import Swatches from '../components/Swatches.vue'
 import { spot } from '../search'
 import AgendaView from './AgendaView.vue'
 import BookingDialogs from './BookingDialogs.vue'
-import { bk, linkIcon, loadLinks, newLink, startText, upcomingText } from './bookings'
+import { bk, loadLinks, newLink, startText, upcomingText } from './bookings'
 import EventDialog from './EventDialog.vue'
 import EventPopover from './EventPopover.vue'
 import MonthView from './MonthView.vue'
@@ -66,7 +66,7 @@ function fab() {
 
 function toggle(k: string) { cal.vis[k] = cal.vis[k] === false; saveVis() }
 const others = computed(() => cal.members.filter((m) => m.id !== state.me.id))
-const kinds = [['event', ARTEN.event], ['task', { ...ARTEN.task, name: 'Aufgaben' }], ['vac', ARTEN.vac]] as const
+const kinds = [['event', ARTEN.event], ['task', { ...ARTEN.task, name: 'Arbeitsblöcke' }], ['vac', ARTEN.vac]] as const
 
 // Abonnierte Kalender
 const SUBCOLORS = ['#2a9db0', '#7a6ff0', '#5f8f3a', '#c2457a', '#8a6a4f', '#3b82c4', '#e8a33d', '#2e9d76']
@@ -142,7 +142,7 @@ onMounted(async () => { try { const r = await api<{ refreshed: number }>('POST',
         <Icon v-if="x.error" name="spam" class="suberr" /><IconButton icon="dots" title="Abo bearbeiten" class="sm submore" @click.stop="openSub(x)" />
       </div>
       <div class="sh"><span style="flex:1">Terminlinks</span><span class="tbwrap"><IconButton icon="plus" title="Terminlink erstellen" class="sm" @click="newLink()" /></span></div>
-      <div v-for="l in bk.links" :key="l.id" class="crow bkrow" @click="bk.show = l"><Icon :name="linkIcon(l)" /><span class="n">{{ l.title || 'Termin' }}<small>{{ upcomingText(l) }}</small></span></div>
+      <div v-for="l in bk.links" :key="l.id" class="crow bkrow" @click="bk.show = l"><span class="chk fixed"><svg viewBox="0 0 16 16"><path d="m3 8.5 3 3 7-7" /></svg></span><span class="n">{{ l.title || 'Termin' }}<small>{{ upcomingText(l) }}</small></span></div>
       <div v-for="b in bk.booked" :key="b.id" class="crow bkrow" @click="openBooked(b.start)"><Icon name="check" /><span class="n">{{ b.guest }}<small>{{ startText(b) }}</small></span></div>
     </div>
     <AgendaView v-if="narrow" />

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Calendar\Blocks;
 use App\Calendar\TaskView;
-use App\Entity\Event;
 use App\Entity\Member;
 use App\Entity\Note;
 use App\Entity\NoteShare;
@@ -19,7 +19,7 @@ use Symfony\Component\Routing\Attribute\Route;
 #[Route('/api/tasks')]
 final class TaskController extends ApiBase
 {
-    public function __construct(private readonly EntityManagerInterface $em, private readonly TaskView $view) {}
+    public function __construct(private readonly EntityManagerInterface $em, private readonly TaskView $view, private readonly Blocks $blocks) {}
 
     #[Route('', methods: ['GET'])]
     public function list(): JsonResponse
@@ -60,7 +60,7 @@ final class TaskController extends ApiBase
         $b = $this->body($r);
         // Titel, Termin und Zuteilung bestimmt, wer vergeben hat; die verantwortliche Person ändert Unteraufgaben und Notiz
         if (!$t->maySchedule($this->me())) {
-            unset($b['title'], $b['mode'], $b['due'], $b['rhythm'], $b['rday'], $b['assignee']);
+            unset($b['title'], $b['mode'], $b['due'], $b['assignee']);
         }
         if (isset($b['title'])) {
             $t->setTitle((string) $b['title']);
@@ -85,29 +85,75 @@ final class TaskController extends ApiBase
         if ($t->getOwner() !== $this->me()) {
             return $this->fail('Löschen kann nur, wer die Aufgabe angelegt hat.', 403);
         }
-        // Arbeitsblöcke verschwinden mit der Aufgabe
-        foreach ($this->em->getRepository(Event::class)->findBy(['task' => $t]) as $e) {
-            $this->em->remove($e);
-        }
+        // Aus Arbeitsblöcken verschwindet sie mit, die Blöcke selbst bleiben
         $this->em->remove($t);
         $this->em->flush();
 
         return new JsonResponse(['ok' => true]);
     }
 
-    /** Abhaken: index = Unteraufgabe oder 'all'; day = Tag (Routinen: dessen Zeitraum) */
+    /** Abhaken: index = Unteraufgabe oder 'all' */
     #[Route('/{id}/check', methods: ['POST'], requirements: ['id' => '\d+'])]
     public function check(int $id, Request $r): JsonResponse
     {
         $t = $this->task($id);
         $b = $this->body($r);
-        $day = isset($b['day']) ? \DateTimeImmutable::createFromFormat('!Y-m-d', (string) $b['day']) : null;
         $index = 'all' === ($b['index'] ?? 'all') ? 'all' : (int) $b['index'];
         if (!$t->mayCheck($this->me(), $index)) {
             return $this->fail('Du kannst nur deine eigenen Unteraufgaben abhaken.', 403);
         }
-        $t->check($index, isset($b['done']) ? (bool) $b['done'] : null, false === $day ? null : $day, $this->me());
+        $t->check($index, isset($b['done']) ? (bool) $b['done'] : null, $this->me());
         $this->em->flush();
+
+        return new JsonResponse($this->one($t));
+    }
+
+    /** Zuteilung annehmen: die Aufgabe oder einen Schritt (step = Kennung) */
+    #[Route('/{id}/accept', methods: ['POST'], requirements: ['id' => '\d+'])]
+    public function accept(int $id, Request $r): JsonResponse
+    {
+        $t = $this->task($id);
+        $b = $this->body($r);
+        if (!$t->accept($this->me(), isset($b['step']) ? (int) $b['step'] : null)) {
+            return $this->fail('Hier gibt es nichts anzunehmen.', 409);
+        }
+        $this->em->flush();
+
+        return new JsonResponse($this->one($t));
+    }
+
+    /** Zuteilung ablehnen, mit Begründung: zurück an die vergebende Person (Schritt: an die Zuständige der Aufgabe) */
+    #[Route('/{id}/decline', methods: ['POST'], requirements: ['id' => '\d+'])]
+    public function decline(int $id, Request $r): JsonResponse
+    {
+        $t = $this->task($id);
+        $b = $this->body($r);
+        $reason = trim((string) ($b['reason'] ?? ''));
+        if ('' === $reason) {
+            return $this->fail('Bitte schreib kurz, warum du ablehnst.');
+        }
+        $me = $this->me();
+        $step = isset($b['step']) ? (int) $b['step'] : null;
+        if (!$t->decline($me, $reason, $step)) {
+            return $this->fail('Hier gibt es nichts abzulehnen.', 409);
+        }
+        // Wer abgelehnt hat, plant die Aufgabe (den Schritt) auch nicht mehr
+        foreach ($this->blocks->ofTasks([$t])[$t->getId()] ?? [] as $p) {
+            if ($p->getEvent()->getOwner() !== $me) {
+                continue;
+            }
+            if (null === $step) {
+                $this->em->remove($p);
+            } elseif (null !== $p->getSteps()) {
+                $rest = array_values(array_diff($p->getSteps(), [$step]));
+                $rest ? $p->setSteps($rest) : $this->em->remove($p);
+            }
+        }
+        $this->em->flush();
+        // Abgelehnte Aufgabe sehe ich danach nicht mehr, wenn ich sonst nicht beteiligt bin
+        if (!$t->involves($me)) {
+            return new JsonResponse(['id' => $t->getId(), 'gone' => true]);
+        }
 
         return new JsonResponse($this->one($t));
     }
@@ -195,11 +241,7 @@ final class TaskController extends ApiBase
             if ('due' === $b['mode'] && false === $due) {
                 return 'Gib an, bis wann die Aufgabe erledigt sein soll.';
             }
-            $t->setSchedule((string) $b['mode'], false === $due ? null : $due, (string) ($b['rhythm'] ?? ''), isset($b['rday']) ? (int) $b['rday'] : null);
-        }
-        // Routinen sind persönlich
-        if ('routine' === $t->getMode()) {
-            $t->setAssignee($t->getOwner(), $t->getOwner());
+            $t->setSchedule((string) $b['mode'], false === $due ? null : $due);
         }
         if (isset($b['items']) && \is_array($b['items'])) {
             $ids = array_map(static fn (Member $m) => $m->getId(), $this->em->getRepository(Member::class)->findAll());
@@ -213,14 +255,8 @@ final class TaskController extends ApiBase
                     unset($items[$i]['min']);
                 }
             }
-            $before = array_column($t->getItems(), 'who');
-            $t->setItems($items);
-            // Wer neu eine Unteraufgabe bekommt, sieht einen Hinweis
-            foreach (array_unique(array_filter(array_column($t->getItems(), 'who'))) as $who) {
-                if (!\in_array($who, $before, true) && $who !== $t->getAssignee()->getId() && null !== ($m = $this->em->find(Member::class, $who))) {
-                    $t->notify($m, 'new', $this->me());
-                }
-            }
+            // Wer neu einen Schritt bekommt, nimmt ihn an oder lehnt ab (und sieht einen Hinweis)
+            $t->setItems($items, false, $this->me());
         }
 
         return null;
@@ -229,7 +265,7 @@ final class TaskController extends ApiBase
     /** @return array<string, mixed> */
     private function one(Task $t): array
     {
-        return $this->view->json($t, $this->me(), $this->view->blocks([$t])[$t->getId()] ?? []);
+        return $this->view->json($t, $this->me(), $this->blocks->ofTasks([$t])[$t->getId()] ?? []);
     }
 
     private function task(int $id, bool $edit = false): Task

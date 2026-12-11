@@ -20,7 +20,7 @@ final class CalendarView
     /** @var array<int, list<array{email: string, name: string, status: string}>> */
     private array $guestsOf = [];
 
-    public function __construct(private readonly EntityManagerInterface $em, private readonly \App\Contacts\ContactService $contacts, private readonly TaskView $tasks, private readonly PresenceHistory $history) {}
+    public function __construct(private readonly EntityManagerInterface $em, private readonly \App\Contacts\ContactService $contacts, private readonly TaskView $tasks, private readonly PresenceHistory $history, private readonly Blocks $blocks) {}
 
     public function state(): string
     {
@@ -47,6 +47,7 @@ final class CalendarView
                 $this->guestsOf[$g->getEvent()->getId()][] = ['email' => $g->getEmail(), 'name' => $g->getName(), 'status' => $g->getStatus()];
             }
         }
+        $this->blocks->preload($events);
         $out = [];
         foreach ($events as $e) {
             $att = $attendees[$e->getId()] ?? [];
@@ -114,14 +115,26 @@ final class CalendarView
             'kind' => $e->getKind(), 'title' => 'vac' === $e->getKind() ? 'Urlaub' : $e->getTitle(),
             'location' => $e->getLocation(), 'note' => $participant || !$e->isPrivate() ? $e->getNote() : '',
             'private' => $e->isPrivate(), 'reminder' => $isOwner || $mine ? $e->getReminder() : null,
-            'travel' => $e->getTravel(), 'buffer' => $e->getBuffer(), 'tasks' => null !== $e->getTask() ? array_map(static fn ($x) => ['t' => $x['t'], 'done' => $x['done'], 'who' => $x['who']], $e->blockItems($s->setTime(0, 0))) : $e->getTasksFor($s->format('Y-m-d')),
-            'taskId' => $e->getTask()?->getId(), 'taskItems' => $e->getTaskItems(), 'due' => $e->getTask()?->getDue()?->format('Y-m-d'),
+            'travel' => $e->getTravel(), 'buffer' => $e->getBuffer(),
+            // Arbeitsblock: gewählte Aufgaben; ältere Blöcke ohne Aufgabe behalten ihre eigene Liste
+            ...('task' === $e->getKind() ? $this->blockJson($e, $s->format('Y-m-d')) : ['tasks' => [], 'picks' => []]),
             'repeatRule' => $e->getRepeat(), 'repeatUntil' => $e->getRepeatUntil()?->format('Y-m-d'), 'with' => $with, 'myStatus' => $mine?->getStatus(),
             'unseen' => null !== $mine && !$mine->isSeen(), 'changeNote' => null !== $mine ? $e->getChangeNote() : null,
             'cancelled' => null !== $e->getCancelledAt(),
             'guests' => $participant ? ($this->guestsOf[$e->getId()] ?? []) : [], 'guestAccount' => $isOwner ? $e->getGuestAccount()?->getId() : null,
             'vacationDays' => $isOwner ? $e->getVacationDays() : null, 'halfStart' => $e->isHalfStart(), 'halfEnd' => $e->isHalfEnd(),
         ];
+    }
+
+    /** @return array{tasks: list<array<string, mixed>>, picks: list<array<string, mixed>>} */
+    private function blockJson(Event $e, string $occ): array
+    {
+        $j = Blocks::json($this->blocks->forOcc($e, $occ));
+        if (!$j['picks'] && $e->getTasks()) {
+            return ['tasks' => $e->getTasksFor($occ), 'picks' => []];
+        }
+
+        return $j;
     }
 
     /** @return array<string, string> */

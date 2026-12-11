@@ -16,24 +16,6 @@ final class RoutineSubscriptionTest extends WorkspaceTestCase
         ."BEGIN:VEVENT\r\nUID:b@x\r\nDTSTART;TZID=Europe/Berlin:20261201T180000\r\nDTEND;TZID=Europe/Berlin:20261201T190000\r\nRRULE:FREQ=WEEKLY;COUNT=3\r\nSUMMARY:Elternabend\r\nLOCATION:Aula\r\nEND:VEVENT\r\n"
         ."END:VCALENDAR\r\n";
 
-    public function testRoutines(): void
-    {
-        $anna = $this->member('anna', Member::ROLE_ADMIN);
-        $this->client->loginUser($anna);
-        $day = (new \DateTimeImmutable('monday next week'))->format('Y-m-d');
-        $task = $this->api('POST', '/api/tasks', ['title' => 'Wochenabschluss', 'items' => [['t' => 'Rechnungen'], ['t' => 'Belege']]]);
-        $id = $this->api('POST', '/api/events', ['kind' => 'task', 'taskId' => $task['id'], 'start' => $day.'T15:00', 'end' => $day.'T17:00'])['id'];
-        $r = $this->api('POST', '/api/routines', ['eventId' => $id]);
-        self::assertSame(['Wochenabschluss', 120, ['Rechnungen', 'Belege']], [$r['name'], $r['minutes'], $r['tasks']]);
-        $this->api('PATCH', '/api/routines/'.$r['id'], ['name' => 'Freitagsrunde', 'minutes' => 90, 'tasks' => ['A', '', 'B']]);
-        self::assertSame([['name' => 'Freitagsrunde', 'minutes' => 90, 'tasks' => ['A', 'B']]], array_map(static fn ($x) => array_intersect_key($x, ['name' => 1, 'minutes' => 1, 'tasks' => 1]), $this->api('GET', '/api/routines')));
-        // fremde Routinen sind unsichtbar
-        $this->client->loginUser($this->member('ben'));
-        self::assertSame([], $this->api('GET', '/api/routines'));
-        $this->api('DELETE', '/api/routines/'.$r['id']);
-        self::assertSame(404, $this->httpStatus());
-    }
-
     public function testParseExpandsSeriesAndAllDay(): void
     {
         $p = static::getContainer()->get(Subscriptions::class)->parse(self::ICS);

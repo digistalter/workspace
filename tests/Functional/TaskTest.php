@@ -66,30 +66,105 @@ final class TaskTest extends WorkspaceTestCase
         self::assertNull($this->find($t['id']));
     }
 
-    public function testBlockChecksOnlyItsItems(): void
+    public function testBlockHoldsSeveralTasksAndSteps(): void
     {
         $this->client->loginUser($this->member('anna', Member::ROLE_ADMIN));
-        $t = $this->api('POST', '/api/tasks', ['title' => 'Angebot', 'mode' => 'open', 'items' => [['t' => 'Preise'], ['t' => 'Text'], ['t' => 'Freigabe']]]);
-        self::assertFalse($t['planned']);
+        $a = $this->api('POST', '/api/tasks', ['title' => 'Angebot', 'items' => [['t' => 'Preise'], ['t' => 'Text'], ['t' => 'Freigabe']]]);
+        $b = $this->api('POST', '/api/tasks', ['title' => 'Rückruf Möller']);
+        [$s1, $s2, $s3] = array_column($a['items'], 'id');
         $day = (new \DateTimeImmutable('tomorrow'))->format('Y-m-d');
-        $ev = $this->api('POST', '/api/events', ['kind' => 'task', 'taskId' => $t['id'], 'items' => [0, 1], 'start' => $day.'T09:00', 'end' => $day.'T10:00']);
-        $t = $this->find($t['id']);
-        self::assertTrue($t['planned']);
-        self::assertSame([true, true, false], array_column($t['items'], 'planned'));
-        self::assertSame($day.'T09:00', $t['next']);
+        $ev = $this->api('POST', '/api/events', ['kind' => 'task', 'title' => 'Vormittag', 'start' => $day.'T09:00', 'end' => $day.'T11:00',
+            'picks' => [['task' => $a['id'], 'steps' => [$s1, $s2]], ['task' => $b['id']]]]);
+        $block = $this->block($ev['id'], $day);
+        self::assertSame(['Angebot', 'Rückruf Möller'], array_column($block['picks'], 'title'));
+        self::assertCount(3, $block['tasks'], 'Zwei Schritte und eine Aufgabe ohne Schritte');
+        self::assertSame([['id' => $ev['id'], 'steps' => [$s1, $s2]]], array_map(static fn ($x) => ['id' => $x['id'], 'steps' => $x['steps']], $this->find($a['id'])['blocks']));
 
-        // Im Block alles abhaken: nur die beiden Unteraufgaben des Blocks
-        $this->api('POST', '/api/events/'.$ev['id'].'/task', ['index' => 'all']);
-        $t = $this->find($t['id']);
-        self::assertSame([true, true, false], array_column($t['items'], 'done'));
-        self::assertFalse($t['done']);
-        $this->api('POST', '/api/tasks/'.$t['id'].'/check', ['index' => 2]);
-        self::assertTrue($this->find($t['id'])['done']);
+        // Im Block abhaken wirkt auf die Aufgabe; ein Schritt außerhalb des Blocks nicht
+        $this->api('POST', '/api/events/'.$ev['id'].'/task', ['task' => $a['id'], 'step' => $s2]);
+        $this->api('POST', '/api/events/'.$ev['id'].'/task', ['task' => $a['id'], 'step' => $s3]);
+        $this->api('POST', '/api/events/'.$ev['id'].'/task', ['task' => $b['id']]);
+        self::assertSame([false, true, false], array_column($this->find($a['id'])['items'], 'done'));
+        self::assertTrue($this->find($b['id'])['done']);
+        $block = $this->block($ev['id'], $day);
+        self::assertSame([false, true, true], array_column($block['tasks'], 'done'), 'Erledigtes bleibt im Block sichtbar');
 
-        // Löschen nimmt den Block mit
-        $this->api('DELETE', '/api/tasks/'.$t['id']);
-        $cal = $this->api('GET', '/api/calendar?from='.$day.'&to='.(new \DateTimeImmutable('+2 days'))->format('Y-m-d'));
-        self::assertSame([], array_values(array_filter($cal['events'], static fn ($e) => $e['id'] === $ev['id'])));
+        // Erledigtes darf bleiben, Neues nur aus dem Backlog; entfernen geht jederzeit
+        $this->api('PATCH', '/api/events/'.$ev['id'], ['picks' => [['task' => $b['id']]]]);
+        self::assertSame(['Rückruf Möller'], array_column($this->block($ev['id'], $day)['picks'], 'title'));
+        $c = $this->api('POST', '/api/tasks', ['title' => 'Schon fertig']);
+        $this->api('POST', '/api/tasks/'.$c['id'].'/check', ['index' => 'all']);
+        $this->api('PATCH', '/api/events/'.$ev['id'], ['picks' => [['task' => $b['id']], ['task' => $c['id']]]]);
+        self::assertSame(['Rückruf Möller'], array_column($this->block($ev['id'], $day)['picks'], 'title'));
+
+        // Löschen der Aufgabe lässt den Block stehen
+        $this->api('DELETE', '/api/tasks/'.$b['id']);
+        self::assertSame([], $this->block($ev['id'], $day)['picks']);
+    }
+
+    public function testSeriesChoosesPerDate(): void
+    {
+        $this->client->loginUser($this->member('anna', Member::ROLE_ADMIN));
+        $a = $this->api('POST', '/api/tasks', ['title' => 'Buchhaltung']);
+        $b = $this->api('POST', '/api/tasks', ['title' => 'Ablage']);
+        $mon = new \DateTimeImmutable('monday next week');
+        $d1 = $mon->format('Y-m-d');
+        $d2 = $mon->modify('+7 days')->format('Y-m-d');
+        $ev = $this->api('POST', '/api/events', ['kind' => 'task', 'title' => 'Büro', 'start' => $d1.'T08:00', 'end' => $d1.'T09:00', 'repeat' => 'weekly', 'picks' => [['task' => $a['id']]]]);
+        $this->api('PATCH', '/api/events/'.$ev['id'], ['occ' => $d2, 'picks' => [['task' => $b['id']]]]);
+        self::assertSame(['Buchhaltung'], array_column($this->block($ev['id'], $d1)['picks'], 'title'));
+        self::assertSame(['Ablage'], array_column($this->block($ev['id'], $d2)['picks'], 'title'));
+    }
+
+    public function testAssignmentIsAcceptedOrDeclined(): void
+    {
+        $anna = $this->member('anna', Member::ROLE_ADMIN);
+        $ben = $this->member('ben');
+        $clara = $this->member('clara');
+        $this->client->loginUser($anna);
+        $t = $this->api('POST', '/api/tasks', ['title' => 'Messe', 'assignee' => $ben->getId(), 'items' => [['t' => 'Stand'], ['t' => 'Flyer', 'who' => $clara->getId()]]]);
+        self::assertFalse($t['accepted']);
+        self::assertSame([true, false], array_column($t['items'], 'ok'));
+        $flyer = $t['items'][1]['id'];
+        $url = '/api/tasks/'.$t['id'];
+
+        // Vor der Annahme steht nichts im Backlog: Ben kann sie nicht in einen Block nehmen
+        $this->client->loginUser($ben);
+        $day = (new \DateTimeImmutable('tomorrow'))->format('Y-m-d');
+        $ev = $this->api('POST', '/api/events', ['kind' => 'task', 'start' => $day.'T09:00', 'end' => $day.'T10:00', 'picks' => [['task' => $t['id']]]]);
+        self::assertSame([], $this->block($ev['id'], $day)['picks']);
+        $this->api('POST', $url.'/decline', ['reason' => '']);
+        self::assertSame(422, $this->httpStatus());
+        self::assertTrue($this->api('POST', $url.'/accept')['accepted']);
+        $this->api('PATCH', '/api/events/'.$ev['id'], ['picks' => [['task' => $t['id']]]]);
+        self::assertSame(['Stand'], array_column($this->block($ev['id'], $day)['picks'][0]['steps'], 't'), 'Nur Bens eigene Schritte');
+
+        // Clara lehnt ihren Schritt ab: er geht an Ben, die Begründung steht im Verlauf
+        $this->client->loginUser($clara);
+        $r = $this->api('POST', $url.'/decline', ['step' => $flyer, 'reason' => 'Keine Zeit diese Woche']);
+        self::assertTrue($r['gone']);
+        $this->client->loginUser($ben);
+        $t = $this->find($t['id']);
+        self::assertSame([null, null], array_column($t['items'], 'who'));
+        self::assertSame(['decline', 'Flyer', 'Keine Zeit diese Woche'], [$t['log'][0]['k'], $t['log'][0]['t'], $t['log'][0]['r']]);
+        self::assertSame('declined', $t['unseen']['k']);
+
+        // Ben lehnt die ganze Aufgabe ab: zurück an Anna, aus seinem Block verschwunden
+        $this->api('POST', $url.'/decline', ['reason' => 'Bin im Urlaub']);
+        $this->client->loginUser($anna);
+        $t = $this->find($t['id']);
+        self::assertSame([$anna->getId(), true], [$t['assignee'], $t['accepted']]);
+        self::assertSame('Bin im Urlaub', $t['log'][0]['r']);
+        $this->client->loginUser($ben);
+        self::assertSame([], $this->block($ev['id'], $day)['picks']);
+    }
+
+    /** @return array<string, mixed> */
+    private function block(int $id, string $day): array
+    {
+        $cal = $this->api('GET', '/api/calendar?from='.$day.'&to='.(new \DateTimeImmutable($day.' +1 day'))->format('Y-m-d'));
+
+        return array_values(array_filter($cal['events'], static fn ($e) => $e['id'] === $id))[0];
     }
 
     public function testEffortOnTaskOrSumOfSteps(): void
@@ -126,40 +201,29 @@ final class TaskTest extends WorkspaceTestCase
         $ev = $this->api('POST', '/api/events', ['kind' => 'task', 'title' => 'Konzentriert arbeiten', 'start' => $day.'T09:00', 'end' => $day.'T10:00', 'tasks' => ['Belege', 'Rechnungen']]);
         $cal = $this->api('GET', '/api/calendar?from='.$day.'&to='.(new \DateTimeImmutable($day.' +1 day'))->format('Y-m-d'));
         $block = array_values(array_filter($cal['events'], static fn ($e) => $e['id'] === $ev['id']))[0];
-        self::assertNull($block['taskId']);
-        self::assertSame('Konzentriert arbeiten', $block['title']);
+                self::assertSame('Konzentriert arbeiten', $block['title']);
         // Aufgaben entstehen nicht aus Arbeitsblöcken
+        self::assertSame([], $block['picks']);
         self::assertSame([], array_values(array_filter($this->api('GET', '/api/tasks'), static fn ($t) => 'Konzentriert arbeiten' === $t['title'])));
     }
 
-    public function testRoutineStartsFreshEachPeriod(): void
+    public function testTemplatesBecomeTasks(): void
     {
         $anna = $this->member('anna', Member::ROLE_ADMIN);
-        $ben = $this->member('ben');
         $this->client->loginUser($anna);
-        // Routinen sind persönlich: Zuteilung an Ben wird ignoriert
-        $t = $this->api('POST', '/api/tasks', ['title' => 'Belege', 'mode' => 'routine', 'rhythm' => 'weekly', 'rday' => 2, 'assignee' => $ben->getId(), 'items' => [['t' => 'Quittungen'], ['t' => 'Auszüge']]]);
-        self::assertSame($anna->getId(), $t['assignee']);
+        $t = $this->api('POST', '/api/tasks', ['title' => 'Monatsabschluss', 'note' => 'Wie immer', 'items' => [['t' => 'Belege'], ['t' => 'Bank']]]);
+        $tpl = $this->api('POST', '/api/templates', ['fromTask' => $t['id']]);
+        self::assertSame(['Monatsabschluss', 'Wie immer', ['Belege', 'Bank']], [$tpl['title'], $tpl['note'], $tpl['items']]);
+        $this->api('PATCH', '/api/templates/'.$tpl['id'], ['items' => ['Belege', '', 'Bank', 'Steuer']]);
+        $due = (new \DateTimeImmutable('+10 days'))->format('Y-m-d');
+        $n = $this->api('POST', '/api/templates/'.$tpl['id'].'/use', ['due' => $due]);
+        self::assertSame(['Monatsabschluss', 'due', $due, ['Belege', 'Bank', 'Steuer'], true], [$n['title'], $n['mode'], $n['due'], array_column($n['items'], 't'), $n['accepted']]);
 
-        $mon = new \DateTimeImmutable('monday next week');
-        $from = $mon->format('Y-m-d');
-        $to = $mon->modify('+14 days')->format('Y-m-d');
-        $cal = $this->api('GET', '/api/calendar?from='.$from.'&to='.$to);
-        $days = array_column(array_filter($cal['todo']['routines'], static fn ($r) => $r['id'] === $t['id']), 'date');
-        self::assertSame([$mon->modify('+2 days')->format('Y-m-d'), $mon->modify('+9 days')->format('Y-m-d')], array_values($days));
-
-        // Erste Woche abhaken, zweite bleibt offen; nie überfällig
-        $this->api('POST', '/api/tasks/'.$t['id'].'/check', ['index' => 'all', 'day' => $days[0]]);
-        $cal = $this->api('GET', '/api/calendar?from='.$from.'&to='.$to);
-        $r = array_values(array_filter($cal['todo']['routines'], static fn ($r) => $r['id'] === $t['id']));
-        self::assertSame([true, false], array_column($r, 'done'));
-        self::assertSame([true, true], array_column($r[0]['items'], 'done'));
-        self::assertSame([false, false], array_column($r[1]['items'], 'done'));
-        self::assertFalse($this->find($t['id'])['late']);
-
-        // Ben sieht Annas Routine nicht
-        $this->client->loginUser($ben);
-        self::assertNull($this->find($t['id']));
+        // Vorlagen sind persönlich
+        $this->client->loginUser($this->member('ben'));
+        self::assertSame([], $this->api('GET', '/api/templates'));
+        $this->api('POST', '/api/templates/'.$tpl['id'].'/use');
+        self::assertSame(404, $this->httpStatus());
     }
 
     public function testRightsAndNotices(): void

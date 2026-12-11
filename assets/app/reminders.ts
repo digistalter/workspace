@@ -34,12 +34,12 @@ async function refresh() {
 }
 
 // ---------- Aufgaben: neu zugeteilt, von jemand anderem erledigt, zurückgegeben ----------
-export interface TaskNotice { id: number; title: string; k: 'new' | 'done' | 'back'; by: number | null; byName: string }
+export interface TaskNotice { id: number; title: string; k: 'new' | 'done' | 'back' | 'declined'; by: number | null; byName: string }
 export const news = reactive({ tasks: [] as TaskNotice[] })
 const known = new Set<string>(JSON.parse(sessionStorage.getItem('ws.news') || '[]'))
 let first = !sessionStorage.getItem('ws.news')
 
-export const noticeText = (n: TaskNotice) => n.k === 'done' ? `${n.byName || 'Jemand'} hat „${n.title}“ erledigt` : n.k === 'back' ? `„${n.title}“ ist zurück bei dir` : `${n.byName || 'Jemand'} hat dir „${n.title}“ gegeben`
+export const noticeText = (n: TaskNotice) => n.k === 'done' ? `${n.byName || 'Jemand'} hat „${n.title}“ erledigt` : n.k === 'back' ? `„${n.title}“ ist zurück bei dir` : n.k === 'declined' ? `${n.byName || 'Jemand'} hat „${n.title}“ abgelehnt` : `${n.byName || 'Jemand'} hat dir „${n.title}“ gegeben`
 
 export async function refreshNews() {
   let list: TaskNotice[]

@@ -23,8 +23,7 @@ function newDay(d: Date) { cal.edit = { isNew: true, kind: 'event', title: '', s
       <div class="d" @click="newDay(d)">{{ d.getDate() }}</div>
       <span v-if="cal.holidays[ymd(d)] && cal.vis.hol" class="chip" :style="{ background: '#8a8a85' }"><Icon name="flag" /> {{ cal.holidays[ymd(d)] }}</span>
       <span v-for="b in (cal.vis.bday ? cal.birthdays[ymd(d)] ?? [] : [])" :key="'b' + b.id" class="chip" :style="{ background: '#c2457a' }"><Icon name="cake" /> {{ bdayTitle(b) }}</span>
-      <TodoMarks :day="ymd(d)" part="due" />
-      <TodoMarks :day="ymd(d)" part="routines" />
+      <TodoMarks :day="ymd(d)" />
       <span v-for="e in list(d).slice(0, 3)" :key="e.id + e.occ" class="chip" :class="{ vacoff: vacOff(e, d) }" :style="{ ...chipStyle(e), opacity: ymd(d) < today ? '.55' : undefined }" @click="cal.ev = e">
         <i v-if="isOther(e) && !e.with?.length" class="evwho" :style="avStyle(member(e.owner))">{{ member(e.owner)?.name[0] }}</i>{{ e.allDay ? '' : e.start.slice(11) + ' ' }}{{ e.title }}
       </span>

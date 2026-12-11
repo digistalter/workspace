@@ -18,14 +18,16 @@ final class WebAppTest extends WorkspaceTestCase
         self::assertSame('/', $m['start_url']);
         self::assertCount(4, $m['icons']);
 
-        foreach ($m['icons'] as $icon) {
-            $file = \dirname(__DIR__, 2).'/public'.parse_url($icon['src'], \PHP_URL_PATH);
-            self::assertFileExists($file);
-            $info = (array) getimagesize($file);
-            self::assertSame([(int) $icon['sizes'], (int) $icon['sizes'], 'image/png'], [$info[0], $info[1], $info['mime']]);
+        // Symbole entstehen aus der Farbe des Workspace
+        foreach ([...array_column($m['icons'], 'src'), '/app-icon/apple-180.png'] as $src) {
+            $this->client->request('GET', $src);
+            self::assertResponseIsSuccessful();
+            $info = (array) getimagesizefromstring((string) file_get_contents($this->client->getResponse()->getFile()->getPathname()));
+            $size = (int) preg_replace('/\D/', '', (string) preg_replace('/\.png.*$/', '', (string) strrchr((string) parse_url($src, \PHP_URL_PATH), '-')));
+            self::assertSame([$size, $size, 'image/png'], [$info[0], $info[1], $info['mime']]);
         }
-        $info = (array) getimagesize(\dirname(__DIR__, 2).'/public/app-icon/apple-180.png');
-        self::assertSame([180, 180], [$info[0], $info[1]]);
+        $this->client->request('GET', '/app-icon/any-77.png');
+        self::assertResponseStatusCodeSame(404);
     }
 
     public function testPagesLinkTheManifest(): void

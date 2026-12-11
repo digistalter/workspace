@@ -3,16 +3,22 @@
 ## 1.1.0 – 11. Dezember 2026
 
 - **Single oder Team von selbst:** Bist du allein im Workspace, läuft er als Single; sobald du jemanden einlädst, als Team. Offene Einladungen zählen schon mit, damit du Postfächer vorher einrichten kannst. Der Installationsassistent fragt nicht mehr danach.
-- **Single:** keine Rollen, gemeinsamen Postfächer, geteilten Notizen oder gemeinsamen Kontakte. Postfächer und Signatur richtest du unter „E-Mail-Konten“ selbst ein. Aufgaben haben die Ansichten Offen, Routinen und Erledigt; Termine haben Gäste per E-Mail; Homeoffice steht als Marke am Tag.
+- **Single:** keine Rollen, gemeinsamen Postfächer, geteilten Notizen oder gemeinsamen Kontakte. Postfächer und Signatur richtest du unter „E-Mail-Konten“ selbst ein. Aufgaben haben die Ansichten Offen, Vorlagen und Erledigt; Termine haben Gäste per E-Mail; Homeoffice steht als Marke am Tag.
 - **Zurück zu Single:** Entfernst du die letzte andere Person oder Einladung, fragt der Workspace, ob geteilte Notizen und gemeinsame Kontakte zu dir übergehen oder gelöscht werden. Gemeinsame Postfächer werden abgeschaltet.
 - **Terminlinks bleiben:** Ein Terminlink gilt, bis du ihn löschst, und lässt sich beliebig oft buchen. Buchbar sind immer die nächsten 7 oder 14 Tage ab heute. Gebuchte Termine heißen „Termingrund mit Vorname Nachname“ und bleiben im Kalender, auch wenn du den Link löschst.
 - **Video, Rückruf und vor Ort zugleich:** Du wählst, was angeboten wird; bei mehreren Arten entscheidet der Gast. Den Videolink gibst du beim Anlegen an, der Gast bekommt ihn nach der Buchung und in der Bestätigung. Die Adresse sieht der Gast schon beim Buchen, für den Rückruf gibt er seine Nummer an.
 - **Höchstens am Tag:** Pro Terminlink lässt sich begrenzen, wie viele Termine es an einem Tag gibt. Belegte Zeiten sind nie doppelt buchbar.
 - **Höchstens 5 Geräte:** Unter „Angemeldet“ stehen nur noch Geräte, die wirklich angemeldet sind; dasselbe Gerät erscheint nur einmal. Mit einem sechsten Gerät meldest du zuerst eines ab. Waren es vor dem Update mehr, bleiben die 5 zuletzt genutzten. Die Liste „Letzte Ereignisse“ entfällt.
-- **Arbeitsblock:** Ein Arbeitsblock bleibt leer oder nimmt eine bestehende Aufgabe auf (deine oder dir zugeteilte). Neue Aufgaben entstehen nur noch unter „Aufgaben“.
+- **Annehmen oder ablehnen:** Wer dir eine Aufgabe oder einen Schritt zuteilt, wartet auf deine Antwort, wie bei einer Termineinladung. Neue Zuteilungen stehen oben unter „Neu“. Ablehnen geht nur mit Begründung; sie steht im Verlauf. Eine abgelehnte Aufgabe geht zurück an die Person, die sie vergeben hat, ein abgelehnter Schritt an die Person, die für die Aufgabe zuständig ist.
+- **Aufgaben sind dein Backlog:** Aufgaben stehen unter „Aufgaben“, nicht mehr im Kalender. Erledigtes verschwindet aus der Liste.
+- **Arbeitsblöcke:** Im Kalender heißt die Art jetzt „Arbeitsblöcke“. Du legst Dauer und Wiederholung fest und wählst aus deinem Backlog eine oder mehrere Aufgaben oder einzelne Schritte, auch aus Aufgaben anderer. Mit × nimmst du etwas wieder heraus. Der Block zeigt, wie viel erledigt ist; Erledigtes ist abgehakt und steht nicht mehr zur Auswahl. Bei regelmäßigen Blöcken wählst du für jeden Termin einzeln.
+- **Vorlagen statt Routinen:** Routinen entfallen. Abläufe, die immer wieder gleich sind, speicherst du als Vorlage – neu unter „Vorlagen“ oder aus einer Aufgabe über „Als Vorlage speichern“ – und machst bei Bedarf eine Aufgabe daraus. Vorlagen gehören jeder Person selbst. Bestehende Routinen werden beim Update zu Vorlagen.
 - **Aufgaben ruhiger:** Der Hinweis „nicht eingeplant“ und der Knopf „Einplanen“ entfallen. Eingeplant wird im Kalender per Arbeitsblock.
 - **Aufwand:** Aufgaben haben ein Feld für die tatsächlich gearbeitete Zeit, z. B. 1:30 oder 1,5h. Eintragen kann nur, wem die Aufgabe oder der Schritt zugewiesen ist. Mit Schritten steht der Aufwand je Schritt, die Aufgabe zeigt die Summe.
-- **App-Symbol:** vollflächig, ohne weißen Rand
+- **App-Symbol:** ein Ring um eine Scheibe auf weißem Grund, in der Farbe deines Workspace. Änderst du die Farbe, laden Geräte das Symbol neu.
+- **Gleiche Spalten:** E-Mail, Aufgaben, Kontakte und Notizen haben dieselben Spaltenbreiten, damit jede Liste an derselben Stelle steht.
+- **Terminlinks in der Seitenleiste:** mit Farbfeld wie Arten und Workspace, in der Farbe des Workspace.
+- **E-Mail-Regeln:** Der Schalter steht vorn in der Zeile, alle Knöpfe sind gleich breit.
 - **Keine Kursivschrift:** Texte, Zähler und Avatare stehen überall gerade; Zähler wie bei „Vergeben“ haben Abstand zum Text. Kursiv bleibt nur, was du selbst in Notizen oder Mails so formatierst.
 - **Homeoffice-Geschichte:** Vergangene Tage behalten ihre Homeoffice-Marke, auch wenn du deine festen Homeoffice-Tage später änderst. Vergangene Tage lassen sich im laufenden und im vorigen Jahr nachtragen. Die Geschichte beginnt mit diesem Update.
 - **Kein Resturlaub mehr:** Jedes Jahr beginnt mit den vollen Urlaubstagen, Resturlaub wird nicht übernommen. Das Feld „Resturlaub“ entfällt.

@@ -3,11 +3,10 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import Icon from '../components/Icon.vue'
 import PeopleStack from './PeopleStack.vue'
 import TodoMarks from './TodoMarks.vue'
-import { dropTask } from './tasks'
 import { api, avStyle, state, toast } from '../api'
 import {
   addDays, blockStyle, cal, chipStyle, color, hm, icon, isOther, load, local, member, parse, startOfWeek, visible, WD, wdIdx, ymd,
-  type CalEvent, bdayTitle, dayName, dur, routinesOn,
+  type CalEvent, bdayTitle, dayName, dur,
 } from './store'
 
 const HH = 44 // Pixel je Stunde
@@ -42,18 +41,17 @@ function vacPeople(d: Date) {
   const ids = cal.events.filter((e) => e.allDay && othersVac(e) && visible(e) && e.start.slice(0, 10) <= k && e.end.slice(0, 10) >= k).map((e) => e.owner)
   return [...new Set(ids)]
 }
-interface Bar { e?: CalEvent; bday?: string; due?: number; rt?: boolean; a: number; b: number; row: number }
+interface Bar { e?: CalEvent; bday?: string; due?: number; a: number; b: number; row: number }
 const allOpen = ref(false)
 const lane = computed(() => {
   const ks = keys.value, first = ks[0], last = ks[ks.length - 1]
   const list = cal.events.filter((e) => e.allDay && visible(e) && !othersVac(e) && e.start.slice(0, 10) <= last && e.end.slice(0, 10) >= first)
   const items: Omit<Bar, 'row'>[] = list.map((e) => ({ e, a: Math.max(0, ks.indexOf(e.start.slice(0, 10))), b: e.end.slice(0, 10) > last ? ks.length - 1 : ks.indexOf(e.end.slice(0, 10)) }))
   items.sort((x, y) => (y.b - y.a) - (x.b - x.a) || Number(!x.e) - Number(!y.e) || Number(!!x.e && allDone(x.e)) - Number(!!y.e && allDone(y.e)) || x.a - y.a || (x.e?.title ?? '').localeCompare(y.e?.title ?? ''))
-  // Fälligkeiten (Fähnchen) und Routinen (ein Eintrag je Tag) der eigenen Aufgaben
+  // Fälligkeiten (Fähnchen) der eigenen Aufgaben
   if (cal.vis.task !== false) {
     ks.forEach((k, i) => {
       cal.todo.due.filter((d) => d.date === k).forEach((d) => items.push({ due: d.id, a: i, b: i }))
-      if (routinesOn(k).length) items.push({ rt: true, a: i, b: i })
     })
   }
   if (allOpen.value && cal.vis.bday) ks.forEach((k, i) => (cal.birthdays[k] ?? []).forEach((b) => items.push({ bday: bdayTitle(b), a: i, b: i })))
@@ -113,27 +111,6 @@ async function toggleHome(d: Date, home: boolean) {
   } catch (e) { toast((e as Error).message) }
 }
 
-// ---------- Aufgabe aus der Seitenleiste in die Woche ziehen ----------
-function dropHour(ev: DragEvent): number {
-  const el = (ev.currentTarget as HTMLElement).getBoundingClientRect()
-  return Math.max(0, Math.min(23, Math.floor(((ev.clientY - el.top) / HH) / SNAP) * SNAP))
-}
-function dragOver(ev: DragEvent, d: Date) {
-  if (!ev.dataTransfer?.types.includes('application/x-ws-task')) return
-  ev.preventDefault()
-  ev.dataTransfer.dropEffect = 'copy'
-  const h = dropHour(ev)
-  ghost.value = { d: ymd(d), s: h, e: h + 1, label: `${fmt(h)}–${fmt(h + 1)}`, c: color({ kind: 'task' } as CalEvent) }
-}
-async function dropOn(ev: DragEvent, d: Date) {
-  const id = Number(ev.dataTransfer?.getData('application/x-ws-task'))
-  ghost.value = null
-  if (!id) return
-  ev.preventDefault()
-  const start = new Date(d); start.setHours(0, dropHour(ev) * 60, 0, 0)
-  await dropTask(id, start)
-  load()
-}
 
 // ---------- Klicken und Ziehen ----------
 interface Drag { kind: 'new' | 'move'; d: Date; h0: number; el?: HTMLElement; e?: CalEvent; offset?: number; len?: number; to?: { d: Date; s: number }; moved: boolean; copy?: boolean }
@@ -200,7 +177,7 @@ async function up() {
   const where = `${dayName(start)}, ${hm(start)}`
   try {
     if (p.copy) {
-      await api('POST', '/api/events', { kind: e.kind, title: e.title, start: local(start), end: local(end), location: e.location, note: e.note, private: e.private, reminder: e.reminder, travel: e.travel, buffer: e.buffer, ...(e.taskId ? { taskId: e.taskId, items: e.taskItems ?? null } : { tasks: (e.tasks ?? []).map((t) => ({ t: t.t, done: false })) }) })
+      await api('POST', '/api/events', { kind: e.kind, title: e.title, start: local(start), end: local(end), location: e.location, note: e.note, private: e.private, reminder: e.reminder, travel: e.travel, buffer: e.buffer, ...(e.picks?.length ? { picks: e.picks.map((p) => ({ task: p.task, steps: p.steps.length ? p.steps.map((x) => x.id) : null })) } : { tasks: (e.tasks ?? []).map((t) => ({ t: t.t, done: false })) }) })
       toast(`Kopiert auf ${where}`)
     } else {
       const old = { start: e.start, end: e.end }
@@ -231,9 +208,8 @@ function open(e: CalEvent) { if (!P) cal.ev = e }
     <div class="gut" style="border-bottom:1px solid var(--line-soft);padding-top:6px">ganztags</div>
     <div class="alllane" :style="{ gridTemplateRows: `repeat(${lane.rows}, 22px)` }">
       <div v-for="(d, i) in days" :key="'a' + ymd(d)" class="allday" :class="{ hol: cal.holidays[ymd(d)] && cal.vis.hol }" :style="{ gridColumn: i + 1, gridRow: `1 / span ${lane.rows}` }" title="Ganztägigen Eintrag anlegen" @click.self="newDay(d)"></div>
-      <template v-for="x in lane.bars" :key="x.e ? x.e.id + x.e.occ : x.due ? 'd' + x.due + x.a : x.rt ? 'r' + x.a : 'b' + x.a + x.bday">
-        <TodoMarks v-if="x.due" :day="keys[x.a]" part="due" :id="x.due" :style="{ gridColumn: `${x.a + 1} / ${x.b + 2}`, gridRow: String(x.row + 1) }" />
-        <TodoMarks v-else-if="x.rt" :day="keys[x.a]" part="routines" :style="{ gridColumn: `${x.a + 1} / ${x.b + 2}`, gridRow: String(x.row + 1) }" />
+      <template v-for="x in lane.bars" :key="x.e ? x.e.id + x.e.occ : x.due ? 'd' + x.due + x.a : 'b' + x.a + x.bday">
+        <TodoMarks v-if="x.due" :day="keys[x.a]" :id="x.due" :style="{ gridColumn: `${x.a + 1} / ${x.b + 2}`, gridRow: String(x.row + 1) }" />
         <span v-else-if="x.bday" class="chip" :style="{ background: '#c2457a', gridColumn: `${x.a + 1} / ${x.b + 2}`, gridRow: x.row + 1 }"><Icon name="cake" /> {{ x.bday }}</span>
         <span v-else-if="x.e" class="chip" :class="{ done: allDone(x.e), cont: x.e.start.slice(0, 10) < keys[0] }" :style="{ ...chipStyle(x.e), gridColumn: `${x.a + 1} / ${x.b + 2}`, gridRow: x.row + 1 }" @click="cal.ev = x.e">
           <i v-if="isOther(x.e) && !x.e.with?.length" class="evwho" :style="avStyle(member(x.e.owner))" :title="member(x.e.owner)?.first">{{ member(x.e.owner)?.name[0] }}</i>
@@ -246,7 +222,7 @@ function open(e: CalEvent) { if (!P) cal.ev = e }
     <div class="sbf"></div>
     <div ref="grid" class="grid">
       <div class="hours"><div v-for="h in hours" :key="h">{{ h ? h + ':00' : '' }}</div></div>
-      <div v-for="d in days" :key="'d' + ymd(d)" class="day" :class="{ past: ymd(d) < today, isToday: ymd(d) === today, hol: cal.holidays[ymd(d)] && cal.vis.hol }" :data-d="ymd(d)" :style="{ height: 24 * HH + 'px' }" @pointerdown.self="down($event, d)" @dragover="dragOver($event, d)" @dragleave="ghost = null" @drop="dropOn($event, d)">
+      <div v-for="d in days" :key="'d' + ymd(d)" class="day" :class="{ past: ymd(d) < today, isToday: ymd(d) === today, hol: cal.holidays[ymd(d)] && cal.vis.hol }" :data-d="ymd(d)" :style="{ height: 24 * HH + 'px' }" @pointerdown.self="down($event, d)">
         <div v-if="ymd(d) === today" class="nowline" :style="{ top: nowTop + 'px' }"></div>
         <template v-for="p in timed(d)" :key="p.e.id + p.e.occ">
           <div v-if="p.e.travel && !p.e.busy && p.e.start.slice(0, 10) === ymd(d)" class="travel" :style="{ ...p.style, top: p.top - p.e.travel / 60 * HH + 'px', height: p.e.travel / 60 * HH - 2 + 'px', '--c': color(p.e) }"><Icon name="car" /> {{ dur(p.e.travel) }}</div>

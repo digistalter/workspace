@@ -6,7 +6,7 @@ import { api, avStyle, state, toast } from '../api'
 import { suggest } from '../mail/suggest'
 import { ARTEN, cal, dez, dur, load, local, parse, ymd } from './store'
 import DurationSelect from './DurationSelect.vue'
-import { isMine, loadTasks, tk } from './tasks'
+import { inBacklog, loadTasks, myStepIds, tk } from './tasks'
 
 // Formular aus dem Eintrag (neu oder bearbeiten)
 const src = cal.edit!
@@ -36,25 +36,32 @@ const f = reactive({
   halfStart: !!src.halfStart,
   halfEnd: !!src.halfEnd,
 })
-// Arbeitsblock: an welcher Aufgabe, mit welchen Unteraufgaben (null = alle)
-const taskId = ref<number>(src.taskId ?? 0)
-const pickedItems = ref<number[] | null>(src.taskItems ?? null)
+// Arbeitsblock: gewählte Aufgaben aus meinem Backlog, bei Aufgaben mit Schritten die gewählten Schritte
+interface BPick { task: number; title: string; steps: number[] | null }
+const bpicks = ref<BPick[]>((src.picks ?? []).map((p) => ({ task: p.task, title: p.title, steps: p.steps.length ? p.steps.map((x) => x.id) : null })))
 if (!tk.loaded) loadTasks()
-const myTasks = computed(() => tk.list.filter((t) => isMine(t) && (!t.done || t.mode === 'routine' || t.id === taskId.value)))
-const chosen = computed(() => tk.list.find((t) => t.id === taskId.value) ?? null)
-watch(taskId, (v, o) => { if (o !== undefined && v !== o) { pickedItems.value = chosen.value ? openIdx(chosen.value) : null} })
-// Beim Einplanen: alle offenen Unteraufgaben, die mir gehören
-function openIdx(t: NonNullable<typeof chosen.value>): number[] | null {
-  const idx = t.items.map((x, i) => ({ x, i })).filter(({ x }) => !x.done && (x.who == null || x.who === state.me.id)).map(({ i }) => i)
-  return idx.length === t.items.length ? null : idx
+const taskOf = (id: number) => tk.list.find((t) => t.id === id) ?? null
+/** Zur Auswahl: was in meinem Backlog steht und noch nicht im Block ist */
+const backlog = computed(() => tk.list.filter((t) => inBacklog(t) && !bpicks.value.some((p) => p.task === t.id)))
+const addSel = ref(0)
+function addTask(id: number) {
+  const t = taskOf(id)
+  addSel.value = 0
+  if (!t) return
+  const open = t.items.filter((x) => !x.done && myStepIds(t).includes(x.id)).map((x) => x.id)
+  bpicks.value.push({ task: t.id, title: t.title, steps: t.items.length ? open : null })
 }
-if (isNew && src.taskId && src.taskItems === undefined) { const t = tk.list.find((x) => x.id === src.taskId); if (t) pickedItems.value = openIdx(t) }
-const isPicked = (i: number) => pickedItems.value === null || pickedItems.value.includes(i)
-function togglePick(i: number) {
-  const all = chosen.value?.items.map((_, k) => k) ?? []
-  const cur = pickedItems.value ?? all
-  const next = cur.includes(i) ? cur.filter((k) => k !== i) : [...cur, i].sort((a, b) => a - b)
-  pickedItems.value = next.length === all.length ? null : next
+function removeTask(i: number) { bpicks.value.splice(i, 1) }
+/** Schritte, die im Block wählbar sind: meine und die schon gewählten */
+function stepsOf(p: BPick) {
+  const t = taskOf(p.task)
+  if (!t || p.steps === null) return []
+  const mine = myStepIds(t)
+  return t.items.filter((x) => mine.includes(x.id) || p.steps!.includes(x.id))
+}
+function toggleStep(p: BPick, id: number) {
+  if (!p.steps) return
+  p.steps = p.steps.includes(id) ? p.steps.filter((x) => x !== id) : [...p.steps, id]
 }
 
 const busy = ref(false)
@@ -158,7 +165,8 @@ async function save() {
     body.guestAccount = f.guestAccount
   }
   if (f.kind === 'task') {
-    if (taskId.value) { body.taskId = taskId.value; body.items = pickedItems.value; delete body.title }
+    body.picks = bpicks.value.filter((p) => p.steps === null || p.steps.length).map((p) => ({ task: p.task, steps: p.steps }))
+    if (!isNew && src.repeat && src.occ) body.occ = src.occ
   }
   if (f.kind === 'vac') { body.halfStart = f.halfStart; body.halfEnd = f.halfEnd; if (override.value != null) body.vacationOverride = override.value }
   busy.value = true
@@ -206,16 +214,24 @@ watch(() => f.startTime, (v, o) => {
     </template>
 
     <template v-else>
-      <label v-if="f.kind === 'task'" class="field"><span>Aufgabe</span><select v-model="taskId" class="inp"><option :value="0">Ohne Aufgabe</option><option v-for="t in myTasks" :key="t.id" :value="t.id">{{ t.title }}</option></select></label>
-      <label v-if="f.kind !== 'task' || !taskId" class="field"><span>Titel</span><input v-model="f.title" class="inp" maxlength="200" autofocus></label>
+      <label class="field"><span>Titel</span><input v-model="f.title" class="inp" maxlength="200" autofocus></label>
       <label v-if="f.kind === 'event'" class="chk"><button type="button" class="sw" :class="{ on: f.allDay }" @click="f.allDay = !f.allDay"></button> Ganztägig</label>
       <div :class="f.allDay ? 'row2' : ''">
         <label class="field"><span>Beginn</span><span class="dt"><input v-model="f.startDate" class="inp" type="date"><input v-if="!f.allDay" v-model="f.startTime" class="inp" type="time" step="900"></span></label>
         <label class="field"><span>Ende</span><span class="dt"><input v-model="f.endDate" class="inp" type="date" :min="endMin"><input v-if="!f.allDay" v-model="f.endTime" class="inp" type="time" step="900"></span></label>
       </div>
-      <div v-if="f.kind === 'task' && chosen" class="field"><span>In diesem Block</span>
-        <div class="subt">
-          <button v-for="(x, i) in chosen.items" :key="i" type="button" class="titem" :class="{ done: x.done }" @click="togglePick(i)"><span class="cb" :class="{ on: isPicked(i) }"><Icon name="check" /></span><span style="flex:1">{{ x.t }}</span><i v-if="x.who && x.who !== state.me.id" class="av" :style="avStyle(cal.members.find((m) => m.id === x.who))">{{ cal.members.find((m) => m.id === x.who)?.name[0] }}</i></button>
+      <div v-if="f.kind === 'task'" class="field"><span>Aufgaben{{ src.repeat && !isNew ? ' an diesem Termin' : '' }}</span>
+        <div class="bpicks">
+          <div v-for="(p, k) in bpicks" :key="p.task" class="bpick">
+            <div class="bph"><Icon name="tasks" /><b>{{ taskOf(p.task)?.title ?? p.title }}</b><button type="button" class="tsx" title="Aus dem Block nehmen" @click="removeTask(k)"><Icon name="x" /></button></div>
+            <div v-if="p.steps" class="subt">
+              <button v-for="x in stepsOf(p)" :key="x.id" type="button" class="titem" :class="{ done: x.done }" @click="toggleStep(p, x.id)"><span class="cb" :class="{ on: p.steps.includes(x.id) }"><Icon name="check" /></span><span style="flex:1">{{ x.t }}</span></button>
+            </div>
+          </div>
+          <select v-model="addSel" class="inp" :disabled="!backlog.length" @change="addTask(addSel)">
+            <option :value="0">{{ backlog.length ? 'Aufgabe hinzufügen …' : bpicks.length ? 'Keine weiteren offenen Aufgaben' : 'Keine offenen Aufgaben' }}</option>
+            <option v-for="t in backlog" :key="t.id" :value="t.id">{{ t.title }}</option>
+          </select>
         </div>
       </div>
       <div v-if="f.kind === 'event'" class="field gfield"><span>{{ state.single ? 'Gäste' : 'Einladen' }}</span>

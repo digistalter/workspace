@@ -105,13 +105,12 @@ onMounted(async () => {
     <div class="group rules">
       <div v-for="r in b.rules" :key="r.id" class="prow go rrow" :class="{ off: !r.enabled }" draggable="true"
         @click="open(b, r)" @dragstart="drag = { box: b.id, id: r.id }" @dragend="drag = null" @dragover.prevent @drop.prevent="drop(b, r)">
-        <Icon name="move" />
-        <div class="w">{{ r.conditions.map(condText).join(' und ') }}<small>{{ r.enabled ? sub(b, r) : 'Pausiert' }}</small></div>
         <button type="button" class="sw" :class="{ on: r.enabled }" :title="r.enabled ? 'Pausieren' : 'Aktivieren'" :aria-label="r.enabled ? 'Pausieren' : 'Aktivieren'" @click.stop="toggle(b, r)"></button>
+        <div class="w">{{ r.conditions.map(condText).join(' und ') }}<small>{{ r.enabled ? sub(b, r) : 'Pausiert' }}</small></div>
         <button type="button" class="btn">Bearbeiten</button><Icon name="next" class="chev" />
       </div>
       <div v-if="!b.rules.length" class="empty" style="height:150px"><Icon name="move" /><b>Keine Regeln</b></div>
-      <div class="prow"><div class="w"></div><button type="button" class="btn sug" @click="open(b)"><Icon name="plus" /> Regel anlegen …</button></div>
+      <div class="prow"><div class="w"></div><button type="button" class="btn sug" @click="open(b)"><Icon name="plus" /> Neue Regel</button></div>
     </div>
   </template>
 

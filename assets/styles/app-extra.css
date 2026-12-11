@@ -194,15 +194,16 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width
   .chist { margin: 0 12px 20px; padding-top: 6px; } .chh { display: none; }
 }
 
-/* Erste Spalte in allen Bereichen gleich breit */
-:root { --col1: 264px; }
-.mail { grid-template-columns: var(--col1) 344px minmax(0, 1fr); }
+/* Spalten in allen Bereichen gleich breit: erste Spalte (Ordner, Ansichten oder Liste), Liste daneben */
+:root { --col1: 264px; --col2: 344px; }
+.mail { grid-template-columns: var(--col1) var(--col2) minmax(0, 1fr); }
 .cal { grid-template-columns: var(--col1) minmax(0, 1fr); }
 .set { grid-template-columns: var(--col1) minmax(0, 1fr); }
 .content.contacts { grid-template-columns: var(--col1) minmax(0, 1fr); }
 /* Mittlere Breite: Liste fest, Lesebereich wächst; Ordner als ausklappbare Leiste */
 @media (min-width: 761px) and (max-width: 1180px) {
-  .mail { grid-template-columns: 344px minmax(0, 1fr); }
+  .mail { grid-template-columns: var(--col2) minmax(0, 1fr); }
+  .content.contacts { grid-template-columns: var(--col2) minmax(0, 1fr); }
   .mail .side { display: none; }
   .mail .side.open { display: flex; position: absolute; z-index: 32; top: 0; bottom: 0; left: 0; width: var(--col1); box-shadow: var(--sh-lg); animation: slidein .2s var(--ease); }
   .mail .drawerscrim { display: block; }
@@ -679,7 +680,8 @@ form:has(.bkkinds input[value=phone]:checked) .bkphone input::placeholder { colo
 .whrs .inp { height: 32px; min-height: 32px; padding: 0 10px; text-align: center; font-variant-numeric: tabular-nums; } .whrs > span { color: var(--muted); }
 
 /* Terminlinks im Workspace */
-.calside .bkrow { align-items: flex-start; } .calside .bkrow > .ic, .calside .bkrow > svg { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--muted); }
+.calside .bkrow { align-items: flex-start; } .calside .bkrow > .chk { margin-top: 1px; }
+.crow .chk.fixed { border-color: var(--accent); background: var(--accent); }
 .calside .bkrow .n small { display: block; overflow: hidden; text-overflow: ellipsis; }
 .kinds.bkdays2 { grid-template-columns: 1fr 1fr; margin: 0; } .kinds.bkdays2 button { padding: 9px 4px; font-size: 13px; }
 .dlg .bkok { margin: 4px auto 12px; } .dlg .prow.go { cursor: pointer; } .dlg .bkok svg { width: 26px; height: 26px; color: var(--ok); }
@@ -690,7 +692,7 @@ form:has(.bkkinds input[value=phone]:checked) .bkphone input::placeholder { colo
 @media (max-width: 760px) { .dlg .prow > .btn.dest { width: auto; padding: 0 16px; } }
 
 /* ============ Aufgaben: eigener Bereich ============ */
-.content.taskpage { grid-template-columns: var(--col1) 400px minmax(0, 1fr); min-height: 0; position: relative; }
+.content.taskpage { grid-template-columns: var(--col1) var(--col2) minmax(0, 1fr); min-height: 0; position: relative; }
 .tside2 .frow .ic svg { width: 16px; height: 16px; }
 .tside2 .frow .tav { width: 18px; height: 18px; line-height: 18px; font-size: 9.5px; }
 .tside2 .frow .cnt { font-size: 12px; color: var(--muted); font-weight: 500; }
@@ -792,7 +794,7 @@ form:has(.bkkinds input[value=phone]:checked) .bkphone input::placeholder { colo
   .tdbody { padding-bottom: 20px; }
 }
 @media (max-width: 1180px) {
-  .content.taskpage { grid-template-columns: 360px minmax(0, 1fr); }
+  .content.taskpage { grid-template-columns: var(--col2) minmax(0, 1fr); }
   .content.taskpage .tside2 { display: none; }
   .tlist .cseg { display: flex; }
 }
@@ -876,3 +878,41 @@ button.tmin:disabled { cursor: default; }
 .tmin.on input { width: 40px; border: 0; background: none; padding: 0; font: inherit; color: inherit; outline: none; }
 .tstep:has(textarea.tsin) > .tmin { margin-top: 8px; }
 @media (max-width: 760px) { button.tmin:not(.set) { opacity: 1; } }
+/* E-Mail-Regeln: „Neue Regel“ so breit wie die anderen Knöpfe der Seite */
+@media (min-width: 761px) { .page .rules .prow > .btn.sug { width: 180px; min-width: 0; padding: 0 12px; justify-content: center; } }
+@media (min-width: 761px) and (max-width: 1150px) { .page .rules .prow > .btn.sug { width: 140px; } }
+/* Aufgaben: vier Ansichten (Meine, Vergeben, Vorlagen, Erledigt) */
+.cseg.four .vseg { grid-template-columns: repeat(4, 1fr); } .cseg.four .vseg button { min-width: 0; }
+.vcount.new { background: var(--accent); color: var(--on-accent); }
+.tside2 .frow .cnt.new { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--on-accent); line-height: 18px; text-align: center; font-weight: 600; }
+/* Aufgabe: Annehmen oder Ablehnen */
+.tdask { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 18px 0 4px; padding: 12px 14px; border-radius: var(--r-md); background: var(--accent-soft); }
+.tdask .w { flex: 1 1 220px; min-width: 0; } .tdask .w b { display: block; font-size: 13.5px; font-weight: 600; } .tdask .w small { display: block; font-size: 12.5px; color: var(--muted); }
+.tdask > .btn { flex: 1 1 120px; max-width: 160px; justify-content: center; }
+.tdwhy { display: flex; flex-direction: column; gap: 8px; flex: 1 1 100%; min-width: 0; } .tdwhy textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 60px; }
+.tdwhy .acts { display: flex; justify-content: flex-end; gap: 8px; } .tdwhy .acts .btn { flex: 0 1 120px; min-width: 0; justify-content: center; }
+.tdwhy.step { padding: 10px 0 12px 32px; border-bottom: 1px solid var(--line-soft); }
+.tstep.ask .tsin { font-weight: 500; }
+.sask { display: inline-flex; gap: 6px; flex: none; } .sask .btn { height: 28px; padding: 0 10px; font-size: 12.5px; }
+.tdlog p q { display: block; margin-top: 2px; font-style: italic; color: var(--ink); quotes: "„" "“"; }
+.tdlog p span { min-width: 0; }
+/* Neue Aufgabe aus Vorlage */
+.tdtpl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 18px 0 4px; font-size: 12.5px; color: var(--muted); }
+.tdtpl .chip { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); color: var(--ink); font: inherit; font-size: 12.5px; cursor: pointer; }
+.tdtpl .chip:hover { border-color: var(--accent); } .tdtpl .chip .ic svg { width: 13px; height: 13px; }
+/* Vorlagen */
+.tplic { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 20px; height: 20px; color: var(--muted); }
+.tplic.big { margin-top: 5px; } .trw.tplr .tplic { color: var(--accent); }
+.tnum { flex: none; width: 20px; text-align: center; font-size: 12px; font-weight: 600; color: var(--muted); }
+.tpluse { width: 100%; justify-content: center; }
+.tpldet .tdprops .pmin input[type=date] { width: 100%; }
+/* Arbeitsblock: gewählte Aufgaben */
+.bpicks { display: flex; flex-direction: column; gap: 8px; }
+.bpick { border: 1px solid var(--line-soft); border-radius: var(--r-md); padding: 6px 8px 6px 10px; }
+.bph { display: flex; align-items: center; gap: 8px; min-height: 30px; } .bph b { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bph > .ic { color: var(--ev-task, var(--ok)); }
+.bpick .subt { padding-left: 24px; } .bpick .subt .titem { cursor: pointer; }
+.pop .tgrp { margin: 6px 0 0; font-size: 12px; font-weight: 600; } .pop .tgrp .link { font-weight: 600; color: var(--ink); }
+.pop .titem.sub { padding-left: 14px; }
+.bph .tsx, .tpldet .tstep .tsx { opacity: 1; }
+.tstep:has(textarea.tsin) > .tnum { margin-top: 12px; line-height: 18px; } .tstep:has(textarea.tsin) > .sask { margin-top: 7px; }

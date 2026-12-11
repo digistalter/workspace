@@ -74,18 +74,9 @@ class Event
     #[ORM\Column(options: ['default' => 0])]
     private int $buffer = 0;
 
-    /** @var list<array{t: string, done: bool}> Unteraufgaben */
+    /** @var list<array{t: string, done: bool}> Unteraufgaben älterer Arbeitsblöcke (ohne Aufgabe), nur noch zum Abhaken */
     #[ORM\Column(type: Types::JSON)]
     private array $tasks = [];
-
-    /** Arbeitsblock: die Aufgabe, an der in dieser Zeit gearbeitet wird */
-    #[ORM\ManyToOne(targetEntity: Task::class)]
-    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
-    private ?Task $task = null;
-
-    /** @var list<int>|null Arbeitsblock: gewählte Unteraufgaben (Index in der Aufgabe); null = alle */
-    #[ORM\Column(type: Types::JSON, nullable: true)]
-    private ?array $taskItems = null;
 
     /** Urlaub: beim Eintragen festgehaltene Zahl der Urlaubstage je Jahr, z. B. {"2026": 8, "2027": 5} */
     /** @var array<string, list<bool>> Erledigt-Stand der Unteraufgaben je Vorkommen einer Serie (Y-m-d) */
@@ -186,33 +177,6 @@ class Event
     public function setTravel(int $m): void { $this->travel = max(0, min(480, $m)); }
     public function getBuffer(): int { return $this->buffer; }
     public function setBuffer(int $m): void { $this->buffer = max(0, min(480, $m)); }
-    public function getTask(): ?Task { return $this->task; }
-    public function setTask(?Task $t): void { $this->task = $t; }
-    /** @return list<int>|null */
-    public function getTaskItems(): ?array { return $this->taskItems; }
-    /** @param list<int>|null $i */
-    public function setTaskItems(?array $i): void { $this->taskItems = null === $i ? null : array_values(array_unique(array_map('intval', $i))); }
-
-    /**
-     * Unteraufgaben eines Arbeitsblocks mit Stand (für den Tag des Vorkommens) und ihrem Index in der Aufgabe.
-     *
-     * @return list<array{t: string, who: int|null, done: bool, i: int}>
-     */
-    public function blockItems(\DateTimeImmutable $day): array
-    {
-        if (null === $this->task) {
-            return [];
-        }
-        $out = [];
-        foreach ($this->task->itemsFor($day) as $i => $x) {
-            if (null === $this->taskItems || \in_array($i, $this->taskItems, true)) {
-                $out[] = $x + ['i' => $i];
-            }
-        }
-
-        return $out;
-    }
-
     /** @return list<array{t: string, done: bool}> */
     public function getTasks(): array { return $this->tasks; }
     /** @param list<array{t: string, done: bool}> $t */

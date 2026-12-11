@@ -10,12 +10,13 @@ export interface CalEvent {
   kind: 'event' | 'task' | 'vac' | 'busy' | 'hol' | 'sub'; title: string
   sub?: number; subName?: string; color?: string
   location?: string; note?: string; private?: boolean; free?: boolean; reminder?: number | null; travel?: number; buffer?: number
-  tasks?: { t: string; done: boolean; who?: number | null }[]; taskId?: number | null; taskItems?: number[] | null; due?: string | null; repeatRule?: string; with?: { id: number; status: string }[]; myStatus?: string | null
+  tasks?: { t: string; done: boolean; who?: number | null }[]; picks?: BlockPick[]; repeatRule?: string; with?: { id: number; status: string }[]; myStatus?: string | null
   guests?: { email: string; name: string; status: string }[]; guestAccount?: number | null
   unseen?: boolean; changeNote?: string | null; cancelled?: boolean; vacationDays?: Record<string, number> | null; halfStart?: boolean; halfEnd?: boolean
 }
 export interface DueMark { id: number; title: string; date: string; done: boolean; late: boolean }
-export interface RoutineMark { id: number; title: string; date: string; rhythm: string; done: boolean; items: { t: string; who: number | null; done: boolean }[] }
+/** Arbeitsblock: eine gewählte Aufgabe mit den gewählten Schritten */
+export interface BlockPick { task: number; title: string; done: boolean; steps: { id: number; t: string; done: boolean; who: number | null }[] }
 export interface Presence { people: { id: number; state: 'home' | 'off' }[]; canHome: boolean }
 export interface VacSummary { year: number; used: number; total: number | null; next: string | null }
 
@@ -60,7 +61,7 @@ export const cal = reactive({
   birthdays: {} as Record<string, { name: string; age: number | null; id: number }[]>,
   subscriptions: [] as { id: number; name: string; color: string; error: string | null }[],
   presence: {} as Record<string, Presence>,
-  todo: { due: [] as DueMark[], routines: [] as RoutineMark[] },
+  todo: { due: [] as DueMark[] },
   vacation: null as VacSummary | null,
   // Geburtstage und Feiertage sind immer sichtbar (früher abschaltbar)
   vis: { event: true, task: true, vac: true, ...savedVis, bday: true, hol: true } as Record<string, boolean>,
@@ -153,9 +154,6 @@ export function vacOff(e: CalEvent, day: Date): boolean {
   const m = member(e.owner)
   return !!cal.holidays[ymd(day)] || (!!m && !m.workdays.includes(wdIdx(day)))
 }
-
-/** Routinen eines Tages – ohne die, für die an dem Tag schon ein Arbeitsblock steht (dort wird abgehakt) */
-export const routinesOn = (day: string) => cal.todo.routines.filter((r) => r.date === day && !cal.events.some((e) => e.taskId === r.id && e.start.slice(0, 10) === day))
 
 /** „Ben Roth wird 34“ oder „Geburtstag Ben Roth“ */
 export const bdayTitle = (b: { name: string; age: number | null }) => (b.age ? `${b.name} wird ${b.age}` : `Geburtstag ${b.name}`)

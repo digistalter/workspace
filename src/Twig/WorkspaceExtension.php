@@ -47,13 +47,13 @@ final class WorkspaceExtension extends AbstractExtension
 
     public function favicon(): string
     {
-        return AppIcon::favicon();
+        return AppIcon::favicon($this->accent());
     }
 
     /** Adresse eines App-Symbols */
     public function icon(string $kind = 'any', int $size = 192): string
     {
-        return AppIcon::png($kind, $size);
+        return AppIcon::png($kind, $size, $this->accent());
     }
 
     public function name(): string

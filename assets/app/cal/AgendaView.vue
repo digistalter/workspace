@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import PeopleStack from './PeopleStack.vue'
 import TodoMarks from './TodoMarks.vue'
 import { api, toast } from '../api'
-import { addDays, agendaStart, parse, cal, color, isOther, load, member, visible, WD, wdIdx, ymd, MONTHS, bdayTitle, routinesOn, type CalEvent } from './store'
+import { addDays, agendaStart, parse, cal, color, isOther, load, member, visible, WD, wdIdx, ymd, MONTHS, bdayTitle, type CalEvent } from './store'
 
 // Handy-Ansicht: fortlaufende Liste wie ein Terminplan. Datum links, Einträge als Karten, leere Tage zusammengefasst.
 const today = ref(ymd(new Date()))
@@ -29,7 +29,6 @@ const extras = (k: string): Extra[] => [
   ...(cal.holidays[k] ? [{ key: 'h', title: cal.holidays[k], sub: 'Feiertag', color: '#8a8a85' }] : []),
   ...(cal.birthdays[k] ?? []).map((b) => ({ key: 'b' + b.id, title: bdayTitle(b), sub: 'Geburtstag', color: '#c2457a' })),
 ]
-const hasRt = (k: string) => cal.vis.task !== false && routinesOn(k).length > 0
 const hasDue = (k: string) => cal.vis.task !== false && cal.todo.due.some((r) => r.date === k)
 
 type Row =
@@ -52,7 +51,7 @@ const rows = computed<Row[]>(() => {
     const d = addDays(s, i), k = ymd(d)
     if (i > 0 && d.getDate() === 1) { flush(); out.push({ t: 'month', key: 'm' + k, label: MONTHS[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? ' ' + d.getFullYear() : '') }) }
     const list = entries(k), ex = extras(k)
-    if (k !== today.value && !list.length && !ex.length && !hasRt(k) && !hasDue(k) && !people(k)) { gap.push(d); continue }
+    if (k !== today.value && !list.length && !ex.length && !hasDue(k) && !people(k)) { gap.push(d); continue }
     flush()
     out.push({ t: 'day', key: k, d, k, list, extras: ex })
   }
@@ -126,7 +125,6 @@ onMounted(() => nextTick(onScroll))
           <div v-if="people(r.k) || (r.k === today && cal.presence[r.k]?.canHome)" class="aprs">
             <PeopleStack :vac="vacPeople(r.k)" :presence="cal.presence[r.k]" :max="5" label @home="toggleHome(r.k, $event)" />
           </div>
-          <div v-if="hasRt(r.k)" class="atodo"><TodoMarks :day="r.k" part="routines" block /></div>
           <div v-for="x in r.extras" :key="x.key" class="agcard" :style="{ background: x.color }"><b>{{ x.title }}</b><small>{{ x.sub }}</small></div>
           <template v-for="(e, i) in r.list" :key="e.id + e.occ">
             <div v-if="r.k === today && i === nowAt(r.list)" class="anow"><i></i></div>
@@ -136,8 +134,8 @@ onMounted(() => nextTick(onScroll))
             </button>
           </template>
           <div v-if="r.k === today && r.list.length && nowAt(r.list) === r.list.length" class="anow"><i></i></div>
-          <div v-if="hasDue(r.k)" class="atodo"><TodoMarks :day="r.k" part="due" block /></div>
-          <div v-if="r.k === today && !r.list.length && !r.extras.length && !hasRt(r.k) && !hasDue(r.k)" class="anone">Keine Termine</div>
+          <div v-if="hasDue(r.k)" class="atodo"><TodoMarks :day="r.k" block /></div>
+          <div v-if="r.k === today && !r.list.length && !r.extras.length && !hasDue(r.k)" class="anone">Keine Termine</div>
         </div>
       </div>
     </template>

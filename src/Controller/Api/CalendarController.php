@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Calendar\Blocks;
 use App\Calendar\CalendarView;
 use App\Calendar\Holidays;
 use App\Calendar\Recurrence;
@@ -11,7 +12,6 @@ use App\Calendar\VacationCounter;
 use App\Entity\Event;
 use App\Entity\EventAttendee;
 use App\Entity\Member;
-use App\Entity\Task;
 use App\Entity\Workplace;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -22,7 +22,7 @@ use Symfony\Component\Routing\Attribute\Route;
 #[Route('/api')]
 final class CalendarController extends ApiBase
 {
-    public function __construct(private readonly EntityManagerInterface $em, private readonly CalendarView $view, private readonly \App\Calendar\GuestInvites $invites, private readonly \App\Calendar\PresenceHistory $history) {}
+    public function __construct(private readonly EntityManagerInterface $em, private readonly CalendarView $view, private readonly \App\Calendar\GuestInvites $invites, private readonly \App\Calendar\PresenceHistory $history, private readonly \App\Calendar\Blocks $blocks) {}
 
     /** Suche nach Einträgen: eigene, eingeladene und die sichtbaren der anderen; nächstes Vorkommen zuerst */
     #[Route('/search/events', methods: ['GET'])]
@@ -79,14 +79,14 @@ final class CalendarController extends ApiBase
         $kind = \in_array($b['kind'] ?? '', Event::KINDS, true) ? (string) $b['kind'] : 'event';
         $title = trim((string) ($b['title'] ?? ''));
         if ('' === $title) {
-            $title = ['event' => 'Neuer Termin', 'task' => 'Neue Aufgabe', 'vac' => 'Urlaub'][$kind];
+            $title = ['event' => 'Neuer Termin', 'task' => 'Arbeitsblock', 'vac' => 'Urlaub'][$kind];
         }
         $ev = new Event($this->me(), $kind, $title, $s, $e, 'vac' === $kind ? true : $all);
         $this->apply($ev, $b);
-        if ('task' === $kind && null !== ($err = $this->linkTask($ev, $b, true))) {
-            return $this->fail($err);
-        }
         $this->em->persist($ev);
+        if ('task' === $kind && \array_key_exists('picks', $b)) {
+            $this->blocks->set($ev, $ev->getStartsAt()->format('Y-m-d'), $b['picks'], $this->me());
+        }
         if ('event' === $kind) {
             $this->setAttendees($ev, $b['with'] ?? []);
         }
@@ -136,13 +136,17 @@ final class CalendarController extends ApiBase
             }
             unset($b['repeat']);
             $this->apply($copy, $b);
-            $copy->setTask($ev->getTask());
-            $copy->setTaskItems($ev->getTaskItems());
-            if ('task' === $copy->getKind() && null !== ($err = $this->linkTask($copy, $b, false))) {
-                return $this->fail($err);
-            }
             $this->em->persist($copy);
             $this->em->flush();
+            if ('task' === $copy->getKind()) {
+                // Die Auswahl dieses Termins wandert mit; eine neue aus der Anfrage ersetzt sie
+                $this->blocks->moveOcc($ev, (string) $b['occ'], $copy);
+                $this->em->flush();
+                if (\array_key_exists('picks', $b)) {
+                    $this->blocks->set($copy, null, $b['picks'], $this->me());
+                    $this->em->flush();
+                }
+            }
             // Eingeladene bleiben dabei; bei neuer Zeit wieder offen und mit Hinweis, sonst mit ihrer Antwort
             if ('event' === $copy->getKind()) {
                 $prev = $this->em->getRepository(EventAttendee::class)->findBy(['event' => $ev]);
@@ -188,8 +192,8 @@ final class CalendarController extends ApiBase
             $ev->setTitle(trim((string) $b['title']) ?: $ev->getTitle());
         }
         $this->apply($ev, $b);
-        if ('task' === $ev->getKind() && null !== ($err = $this->linkTask($ev, $b, false))) {
-            return $this->fail($err);
+        if ('task' === $ev->getKind() && \array_key_exists('picks', $b)) {
+            $this->blocks->set($ev, isset($b['occ']) ? (string) $b['occ'] : null, $b['picks'], $this->me());
         }
         if (\array_key_exists('with', $b) && 'event' === $ev->getKind()) {
             $this->setAttendees($ev, $b['with']);
@@ -284,27 +288,12 @@ final class CalendarController extends ApiBase
         $ev = $this->own($id);
         $b = $this->body($r);
         $occ = (string) ($b['occ'] ?? $ev->getStartsAt()->format('Y-m-d'));
-        // Arbeitsblock: Häkchen gehören der Aufgabe (bei Routinen dem Zeitraum des Tages)
-        if (null !== ($t = $ev->getTask())) {
-            $day = new \DateTimeImmutable($occ);
-            $me = $this->me();
-            // Nur was die Person abhaken darf (eigene Unteraufgaben, als Verantwortliche alles)
-            $items = array_values(array_filter($ev->blockItems($day), static fn ($x) => $t->mayCheck($me, $x['i'])));
-            if ('all' === ($b['index'] ?? null)) {
-                $to = \in_array(false, array_column($items, 'done'), true);
-                if (!$t->getItems() && $t->mayCheck($me, 'all')) {
-                    $t->check('all', null, $day, $me);
-                }
-                foreach ($items as $x) {
-                    $t->check($x['i'], $to, $day, $me);
-                }
-            } elseif (null !== ($x = $ev->blockItems($day)[(int) ($b['index'] ?? -1)] ?? null) && $t->mayCheck($me, $x['i'])) {
-                // index = Stelle im Block
-                $t->check($x['i'], isset($b['done']) ? (bool) $b['done'] : null, $day, $me);
-            }
+        // Arbeitsblock mit Aufgaben: Häkchen gehören der Aufgabe
+        if (isset($b['task'])) {
+            $this->blocks->check($ev, $occ, (int) $b['task'], isset($b['step']) ? (int) $b['step'] : null, $this->me(), isset($b['done']) ? (bool) $b['done'] : null);
             $this->em->flush();
 
-            return new JsonResponse(['tasks' => array_map(static fn ($x) => ['t' => $x['t'], 'done' => $x['done'], 'who' => $x['who']], $ev->blockItems($day))]);
+            return new JsonResponse(Blocks::json($this->blocks->forOcc($ev, $occ)));
         }
         $done = array_map(static fn ($t) => $t['done'], $ev->getTasksFor($occ));
         $i = (int) ($b['index'] ?? -1);
@@ -438,50 +427,6 @@ final class CalendarController extends ApiBase
 
     // ---- Hilfen ----
 
-    /**
-     * Arbeitsblock mit einer Aufgabe verknüpfen: vorhandene (taskId) oder, beim Anlegen ohne Aufgabe, eine neue aus Titel und Unteraufgaben.
-     * items = gewählte Unteraufgaben (Index; null = alle), newItems = neue Unteraufgaben für Aufgabe und Block.
-     *
-     * @param array<string, mixed> $b
-     */
-    private function linkTask(Event $ev, array $b, bool $new): ?string
-    {
-        $me = $this->me();
-        if (isset($b['taskId'])) {
-            $t = $this->em->find(Task::class, (int) $b['taskId']);
-            if (!$t instanceof Task || ($t->getAssignee() !== $me && !\in_array($me->getId(), array_column($t->getItems(), 'who'), true))) {
-                return 'Diese Aufgabe kannst du nicht einplanen.';
-            }
-            if ($new) {
-                $t->addLog('plan', $me, $ev->getStartsAt()->format($ev->isAllDay() ? 'Y-m-d' : 'Y-m-d\TH:i'));
-            }
-            $ev->setTask($t);
-        }
-        // Ohne gewählte Aufgabe bleibt der Block leer: Aufgaben entstehen nur unter „Aufgaben“
-        $t = $ev->getTask();
-        if (null === $t) {
-            return null;
-        }
-        if (isset($b['title']) && '' !== trim((string) $b['title']) && !isset($b['taskId']) && $t->maySchedule($me)) {
-            $t->setTitle((string) $b['title']);
-        }
-        $ev->setTitle($t->getTitle());
-        if (\array_key_exists('items', $b)) {
-            $ev->setTaskItems(\is_array($b['items']) ? array_values(array_filter(array_map('intval', $b['items']), static fn ($i) => isset($t->getItems()[$i]))) : null);
-        }
-        $added = array_values(array_filter(array_map(static fn ($x) => trim((string) $x), \is_array($b['newItems'] ?? null) ? $b['newItems'] : []), static fn ($x) => '' !== $x));
-        if ($added) {
-            $n = \count($t->getItems());
-            $t->setItems([...$t->getItems(), ...array_map(static fn ($x) => ['t' => $x, 'who' => null], $added)]);
-            if (null !== $ev->getTaskItems()) {
-                $ev->setTaskItems([...$ev->getTaskItems(), ...range($n, $n + \count($added) - 1)]);
-            }
-        }
-        $t->touch();
-
-        return null;
-    }
-
     private function own(int $id): Event
     {
         $ev = $this->em->find(Event::class, $id);
@@ -552,7 +497,7 @@ final class CalendarController extends ApiBase
         if (isset($b['buffer'])) {
             $ev->setBuffer((int) $b['buffer']);
         }
-        if (isset($b['tasks']) && \is_array($b['tasks']) && 'task' === $ev->getKind() && null === $ev->getTask() && null !== $ev->getId()) {
+        if (isset($b['tasks']) && \is_array($b['tasks']) && 'task' === $ev->getKind() && null !== $ev->getId()) {
             $ev->setTasks(array_values(array_filter(array_map(static fn ($t) => \is_array($t) ? ['t' => (string) ($t['t'] ?? ''), 'done' => (bool) ($t['done'] ?? false)] : ['t' => (string) $t, 'done' => false], $b['tasks']), static fn ($t) => '' !== trim($t['t']))));
         }
         if ('vac' === $ev->getKind()) {

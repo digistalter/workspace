@@ -25,7 +25,7 @@ abstract class WorkspaceTestCase extends WebTestCase
         /** @var Connection $db */
         $db = $c->get(Connection::class);
         $db->executeStatement('SET FOREIGN_KEY_CHECKS=0');
-        foreach (['audit_log', 'invitations', 'member_sessions', 'members', 'workspace', 'rememberme_token', 'sessions', 'events', 'event_attendees', 'workplace', 'mail_accounts', 'shared_access', 'mail_threads', 'mail_sent_by', 'mail_outbox', 'trusted_senders', 'contacts', 'passkeys', 'event_guests', 'routines', 'subscriptions', 'subscription_events', 'notes', 'note_shares', 'tasks', 'mail_rules', 'booking_links'] as $t) {
+        foreach (['audit_log', 'invitations', 'member_sessions', 'members', 'workspace', 'rememberme_token', 'sessions', 'events', 'event_attendees', 'workplace', 'mail_accounts', 'shared_access', 'mail_threads', 'mail_sent_by', 'mail_outbox', 'trusted_senders', 'contacts', 'passkeys', 'event_guests', 'task_templates', 'block_tasks', 'subscriptions', 'subscription_events', 'notes', 'note_shares', 'tasks', 'mail_rules', 'booking_links'] as $t) {
             $db->executeStatement('TRUNCATE TABLE '.$t);
         }
         $db->executeStatement('SET FOREIGN_KEY_CHECKS=1');
