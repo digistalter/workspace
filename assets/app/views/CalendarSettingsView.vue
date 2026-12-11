@@ -53,7 +53,7 @@ const num = (v: string) => (v.trim() === '' ? null : Number(v.replace(',', '.'))
     </div>
     <div class="gt">Urlaub</div>
     <div class="group">
-      <div class="prow"><div class="w">Urlaubstage pro Jahr<small>{{ s.vacationDays == null ? 'Leer lassen, um nur zu zählen.' : 'Jedes Jahr beginnt neu, Resturlaub verfällt.' }}</small></div><input class="inp num" :value="s.vacationDays ?? ''" inputmode="numeric" placeholder="–" @change="save({ vacationDays: num(($event.target as HTMLInputElement).value) as any }, 'Gespeichert')"></div>
+      <div class="prow"><div class="w">Urlaubstage pro Jahr<small v-if="s.vacationDays == null">Leer lassen, um nur zu zählen.</small></div><input class="inp num" :value="s.vacationDays ?? ''" inputmode="numeric" placeholder="–" @change="save({ vacationDays: num(($event.target as HTMLInputElement).value) as any }, 'Gespeichert')"></div>
       <div class="prow"><div class="w">{{ Y }}<small>{{ s.vacationDays == null ? 'Eingetragen' : `Eingetragen, ${dez(Math.max(0, s.vacationDays - s.vacYear))} von ${s.vacationDays} übrig` }}</small></div><span class="pill">{{ days(s.vacYear) }}</span></div>
       <div class="prow"><div class="w">{{ Y - 1 }}<small>{{ s.vacationDays == null ? 'Genommen' : `Genommen von ${s.vacationDays}` }}</small></div><span class="pill">{{ days(s.vacLast) }}</span></div>
     </div>

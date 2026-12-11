@@ -10,6 +10,7 @@
 - **Höchstens am Tag:** Pro Terminlink lässt sich begrenzen, wie viele Termine es an einem Tag gibt. Belegte Zeiten sind nie doppelt buchbar.
 - **Höchstens 5 Geräte:** Unter „Angemeldet“ stehen nur noch Geräte, die wirklich angemeldet sind; dasselbe Gerät erscheint nur einmal. Mit einem sechsten Gerät meldest du zuerst eines ab. Waren es vor dem Update mehr, bleiben die 5 zuletzt genutzten. Die Liste „Letzte Ereignisse“ entfällt.
 - **Arbeitsblock:** Ein Arbeitsblock bleibt leer oder nimmt eine bestehende Aufgabe auf (deine oder dir zugeteilte). Neue Aufgaben entstehen nur noch unter „Aufgaben“.
+- **Aufgaben ruhiger:** Der Hinweis „nicht eingeplant“ und der Knopf „Einplanen“ entfallen. Eingeplant wird im Kalender per Arbeitsblock.
 - **Aufwand:** Aufgaben haben ein Feld für die tatsächlich gearbeitete Zeit, z. B. 1:30 oder 1,5h. Eintragen kann nur, wem die Aufgabe oder der Schritt zugewiesen ist. Mit Schritten steht der Aufwand je Schritt, die Aufgabe zeigt die Summe.
 - **App-Symbol:** vollflächig, ohne weißen Rand
 - **Keine Kursivschrift:** Texte, Zähler und Avatare stehen überall gerade; Zähler wie bei „Vergeben“ haben Abstand zum Text. Kursiv bleibt nur, was du selbst in Notizen oder Mails so formatierst.

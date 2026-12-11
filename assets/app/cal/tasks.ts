@@ -75,26 +75,6 @@ export function putTask(t: Task) {
   else tk.list.push(t)
 }
 
-/** Nächste freie Stunde in meinen Arbeitszeiten (8–18 Uhr, an Arbeitstagen) in den nächsten drei Wochen */
-export async function freeSlot(): Promise<Date | null> {
-  const me = cal.members.find((m) => m.id === state.me.id)
-  const work = me?.workdays?.length ? me.workdays : [0, 1, 2, 3, 4]
-  const from = new Date(), to = addDays(from, 21)
-  let events: { start: string; end: string; allDay: boolean; owner: number; mine: boolean; busy: boolean; free?: boolean; myStatus?: string | null; kind: string }[] = []
-  try { events = (await api<any>('GET', `/api/calendar?from=${ymd(from)}&to=${ymd(to)}`)).events } catch { return null }
-  const busy = events.filter((e) => !e.allDay && !e.free && e.kind !== 'sub' && (e.owner === state.me.id || (e.mine && e.myStatus !== 'no')))
-  const slot = new Date(from); slot.setMinutes(Math.ceil(slot.getMinutes() / 15) * 15, 0, 0)
-  for (let i = 0; i < 21 * 24 * 4; i++) {
-    const s = new Date(slot.getTime() + i * 15 * 60000), e = new Date(s.getTime() + 3600000)
-    const wd = (s.getDay() + 6) % 7
-    const sm = s.getHours() * 60 + s.getMinutes()
-    if (!work.includes(wd) || sm < 8 * 60 || sm + 60 > 18 * 60) continue
-    if (busy.some((b) => b.start < local(e) && b.end > local(s))) continue
-    return s
-  }
-  return null
-}
-
 /** Aufgabe aus der Liste in die Woche gezogen: Block von einer Stunde, mit allen offenen eigenen Unteraufgaben */
 export async function dropTask(id: number, start: Date) {
   const t = tk.list.find((x) => x.id === id)

@@ -7,9 +7,9 @@ import Icon from '../components/Icon.vue'
 import IconButton from '../components/IconButton.vue'
 import AppDialog from '../components/AppDialog.vue'
 import { api, avStyle, state, toast } from '../api'
-import { cal, member, parse, WD, ymd } from '../cal/store'
+import { cal, member, parse, ymd } from '../cal/store'
 import { spot } from '../search'
-import { checkTask, dropTask, freeSlot, loadTasks, mayCheck, putTask, short, when, type Task, type TaskLog } from '../cal/tasks'
+import { checkTask, loadTasks, mayCheck, putTask, short, when, type Task, type TaskLog } from '../cal/tasks'
 
 const props = defineProps<{ task: Task | null; back: string; assignee: number }>()
 const emit = defineEmits<{ close: []; created: [id: number] }>()
@@ -161,11 +161,6 @@ async function setAssignee(id: number) { menu.value = null; await patch({ assign
 const dueLabel = computed(() => (!t.value ? 'Ohne Datum' : t.value.mode === 'open' ? 'Ohne Datum' : t.value.mode === 'routine' ? when(t.value) : short(t.value.due!)))
 
 // ---- Eingeplant ----
-const mineToDo = computed(() => !!t.value && t.value.mode !== 'routine' && !t.value.done && (t.value.assignee === state.me.id || t.value.items.some((x) => x.who === state.me.id)))
-const slot = ref<Date | null>(null)
-onMounted(async () => { if (mineToDo.value) slot.value = await freeSlot() })
-const slotText = computed(() => (slot.value ? `${WD[(slot.value.getDay() + 6) % 7]} ${String(slot.value.getHours()).padStart(2, '0')}:${String(slot.value.getMinutes()).padStart(2, '0')}` : ''))
-async function plan() { if (t.value && slot.value) { await dropTask(t.value.id, slot.value); slot.value = await freeSlot() } }
 function showBlock(start: string) { cal.anchor = parse(start.slice(0, 10)); cal.view = 'week'; router.push('/kalender') }
 const blockLabel = (b: Task['blocks'][number]) => `${short(b.start)}${b.allDay ? ' · ganztags' : ' · ' + b.start.slice(11) + '–' + b.end.slice(11)}`
 const blockSteps = (b: Task['blocks'][number]) => (b.items === null ? '' : b.items.map((i) => t.value?.items[i]?.t).filter(Boolean).join(', '))
@@ -248,11 +243,10 @@ async function remove() {
           <label v-if="!t.items.length && mayLog" class="pv pmin"><Icon name="clock" /><input :value="fmtMin(t.spent)" placeholder="0:00" inputmode="numeric" aria-label="Aufwand in Stunden und Minuten" @keydown.enter.prevent="($event.target as HTMLInputElement).blur()" @change="setSpent"><span>Std.</span></label>
           <div v-else class="pv ro"><Icon name="clock" />{{ spentLabel }}<small v-if="t.items.length && t.spent != null" class="pvs">aus den Schritten</small></div>
         </div>
-        <div v-if="t && t.mode !== 'routine' && (t.blocks.length || mineToDo)" class="pg">
+        <div v-if="t && t.mode !== 'routine' && t.blocks.length" class="pg">
           <div class="pl">Eingeplant</div>
           <div class="pblocks">
             <button v-for="b in t.blocks" :key="b.id" type="button" class="blkc" @click="showBlock(b.start)"><span class="bl"></span><span class="w"><b>{{ b.repeat ? 'Serie' : blockLabel(b) }}</b><small v-if="blockSteps(b)">{{ blockSteps(b) }}</small></span></button>
-            <div v-if="mineToDo && slot && !t.planned" class="freec"><Icon name="clock" /><span>Frei: {{ slotText }}</span><button type="button" class="btn" @click="plan">Einplanen</button></div>
           </div>
         </div>
       </aside>

@@ -745,9 +745,6 @@ form:has(.bkkinds input[value=phone]:checked) .bkphone input::placeholder { colo
 .blkc:hover { border-color: var(--line); }
 .blkc .bl { width: 4px; border-radius: 2px; background: var(--ev-task, var(--ok)); flex: none; }
 .blkc .w { min-width: 0; } .blkc b { display: block; font-size: 13px; font-weight: 600; } .blkc small { display: block; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.freec { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
-.freec .ic svg { width: 14px; height: 14px; }
-.freec .btn { margin-left: auto; height: 28px; padding: 0 10px; font-size: 12.5px; }
 .tdlog p { display: flex; align-items: center; gap: 8px; min-height: 26px; margin: 0; font-size: 12px; color: var(--muted); }
 .tdlog p .tav { width: 18px; height: 18px; line-height: 18px; font-size: 9.5px; }
 .tdbody { grid-area: body; padding: 4px 28px 40px 64px; }
@@ -822,8 +819,6 @@ form:has(.bkkinds input[value=phone]:checked) .bkphone input::placeholder { colo
 .rtool .rtt { display: none; } @media (max-width: 760px) { .rtool .rtt { display: inline; } }
 .tdesc::placeholder { color: var(--muted); }
 .trw .w b .tnew { display: inline-block; vertical-align: 2px; margin-right: 7px; }
-.trw .unpl { display: none; color: var(--warn); font-weight: 500; }
-@media (max-width: 760px) { .trw .ttag.warn { display: none; } .trw .unpl { display: inline; } }
 .tstep textarea.tsin { resize: none; overflow: hidden; line-height: 1.45; display: block; }
 .tstep:has(textarea.tsin) { align-items: flex-start; } .tstep:has(textarea.tsin) > .cb { margin-top: 12px; } .tstep:has(textarea.tsin) > .swhen { margin-top: 12px; } .tstep:has(textarea.tsin) > .twho2, .tstep:has(textarea.tsin) > .tsx, .tstep:has(textarea.tsin) > .pvw { margin-top: 7px; }
 .tstep textarea.tsin { padding: 10px 0; }

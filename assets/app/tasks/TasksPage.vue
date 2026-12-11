@@ -73,7 +73,6 @@ watch(() => route.query, () => { if (tk.loaded && (route.query.neu || (route.que
 
 const doneN = (t: Task) => t.items.filter((x) => x.done).length
 const showAssignee = (t: Task) => !state.single && view.value === 'given' || view.value === 'done' || (t.assignee !== state.me.id && typeof view.value !== 'number')
-const unplanned = (t: Task) => view.value === 'mine' && !t.done && t.mode !== 'routine' && !t.planned && t.assignee === state.me.id
 async function toggle(t: Task) {
   const was = t.done
   const r = await checkTask(t, 'all')
@@ -122,9 +121,8 @@ const sub = (t: Task) => {
             <button type="button" class="cb" :class="{ on: t.done, round: t.mode === 'routine' }" :title="t.done ? 'Wieder öffnen' : 'Erledigt'" :disabled="!mayCheck(t, 'all')" @click.stop="toggle(t)"><Icon name="check" /></button>
             <div class="w">
               <b><i v-if="t.unseen" class="tnew" :class="t.unseen.k"></i>{{ t.title }}</b>
-              <small :class="{ latetxt: t.late }">{{ sub(t) }}<span v-if="unplanned(t)" class="unpl"> · nicht eingeplant</span></small>
+              <small :class="{ latetxt: t.late }">{{ sub(t) }}</small>
             </div>
-            <span v-if="unplanned(t)" class="ttag warn">nicht eingeplant</span>
             <i v-if="showAssignee(t)" class="tav" :style="avStyle(member(t.assignee))" :title="member(t.assignee)?.first">{{ member(t.assignee)?.name[0] }}</i>
             <em v-if="t.items.length" class="tcount">{{ doneN(t) }}/{{ t.items.length }}</em>
           </div>
