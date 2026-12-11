@@ -164,7 +164,8 @@ const shareIds = (n: NoteItem) => (!n.mine ? [n.owner] : n.all ? people.value.ma
 // Teilen-Chip: Gesichter und Kurztext
 const chip = computed(() => {
   const n = cur.value; if (!n || n.id < 0) return null
-  return { faces: shareIds(n).slice(0, 3).map(person).filter(Boolean) as Person[], label: shareText(n) || 'Privat' }
+  // Nur Gesichter wie in der Liste; Namen im Tooltip, Details beim Klick
+  return { ...rowFaces(n), label: rowTitle(n) + (n.mine ? ' – Teilen' : '') }
 })
 // Liste: Gesichter statt Text (eigene Notiz: ich zuerst), höchstens 4, dann „+n“
 const rowTitle = (n: NoteItem) => (n.mine ? ['Von dir', shareText(n) || 'Privat'].join(' · ') : shareText(n))
@@ -230,8 +231,8 @@ async function remove() {
         <span class="nsaved" :class="{ busy: saving || dirty }"><template v-if="saving || dirty">Speichert …</template><template v-else><Icon name="check" />Gespeichert</template></span>
         <span class="nfill"></span>
         <RouterLink v-for="tk in cur.tasks ?? []" :key="tk.id" :to="'/aufgaben?id=' + tk.id" class="nchip ntask" :title="'Gehört zu „' + tk.title + '“'"><Icon name="tasks" /><span class="nct">{{ tk.title }}</span></RouterLink>
-        <button v-if="chip && !state.single" type="button" class="nchip" :class="{ ro: !cur.mine }" :title="cur.mine ? 'Teilen' : ''" @click="cur.mine && openShare()">
-          <span v-if="chip.faces.length" class="nfaces"><i v-for="p in chip.faces" :key="p.id" :style="avStyle(p)">{{ p.name[0] }}</i></span><Icon v-else name="lock" />{{ chip.label }}
+        <button v-if="chip && !state.single" type="button" class="nchip only" :class="{ ro: !cur.mine }" :title="chip.label" :aria-label="chip.label" @click="cur.mine && openShare()">
+          <span class="nfaces"><i v-for="p in chip.faces" :key="p.id" :style="avStyle(p)">{{ p.name[0] }}</i><i v-if="chip.more" class="more">+{{ chip.more }}</i></span>
         </button>
         <span v-if="cur.mine && cur.id > 0" class="nmore">
           <IconButton icon="dots" title="Mehr" @click.stop="more = !more" />

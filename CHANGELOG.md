@@ -16,7 +16,7 @@
 - **Aufgaben ruhiger:** Der Hinweis „nicht eingeplant“ und der Knopf „Einplanen“ entfallen. Eingeplant wird im Kalender per Arbeitsblock.
 - **Aufwand:** Aufgaben haben ein Feld für die tatsächlich gearbeitete Zeit, z. B. 1:30 oder 1,5h. Eintragen kann nur, wem die Aufgabe oder der Schritt zugewiesen ist. Mit Schritten steht der Aufwand je Schritt, die Aufgabe zeigt die Summe.
 - **App-Symbol:** ein Ring um eine Scheibe auf weißem Grund, in der Farbe deines Workspace. Änderst du die Farbe, laden Geräte das Symbol neu.
-- **Notizen-Liste kompakt:** Jede Notiz zeigt Titel und Datum, darunter die Avatare, bei eigenen Notizen deiner zuerst, ohne Textauszug.
+- **Notizen-Liste kompakt:** Jede Notiz zeigt Titel und Datum, darunter die Avatare, bei eigenen Notizen deiner zuerst, ohne Textauszug. Auch oben in der offenen Notiz stehen nur die Avatare; wer genau, zeigt der Klick darauf.
 - **Erster Eintrag geöffnet:** In Aufgaben, E-Mail, Kontakte und Notizen ist beim Öffnen und beim Wechsel der Ansicht der erste Eintrag gewählt; am Handy bleibt die Liste stehen. Eine so geöffnete Mail bleibt ungelesen, bis du sie anklickst.
 - **Menü:** Die Bereiche stehen in der Reihenfolge E-Mail, Kalender, Kontakte, Aufgaben, Notizen.
 - **Gleiche Spalten:** Aufgaben und E-Mail haben dieselben drei Spalten: 280px, 280px und der Rest.
