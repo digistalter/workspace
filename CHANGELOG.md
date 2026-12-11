@@ -18,6 +18,7 @@
 - **App-Symbol:** ein Ring um eine Scheibe auf weißem Grund, in der Farbe deines Workspace. Änderst du die Farbe, laden Geräte das Symbol neu.
 - **Notizen-Liste kompakt:** Jede Notiz zeigt Titel und Datum, darunter die Avatare, ohne Textauszug.
 - **Erster Eintrag geöffnet:** In Aufgaben, E-Mail, Kontakte und Notizen ist beim Öffnen und beim Wechsel der Ansicht der erste Eintrag gewählt; am Handy bleibt die Liste stehen. Eine so geöffnete Mail bleibt ungelesen, bis du sie anklickst.
+- **Menü:** Die Bereiche stehen in der Reihenfolge E-Mail, Kalender, Kontakte, Aufgaben, Notizen.
 - **Gleiche Spalten:** Aufgaben, E-Mail und Kontakte haben dieselben drei Spalten: 280px, 280px und der Rest. Bei Kontakten stehen Angaben in der zweiten, der Verlauf in der dritten Spalte.
 - **Knöpfe „Neue …“:** Neue Aufgabe, Neue Vorlage, Neue E-Mail, Neuer Kontakt und Neue Notiz haben alle ein Plus und sind so breit wie ihr Text.
 - **Gesichter statt Namen:** Wer an einer Aufgabe beteiligt ist, mit wem eine Notiz geteilt ist und wer ein gemeinsames Postfach nutzt, zeigen die Listen als Avatare; die Namen stehen im Hinweis beim Zeigen.
