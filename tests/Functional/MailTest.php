@@ -198,6 +198,7 @@ final class MailTest extends WorkspaceTestCase
     public function testInternalMailServersAreRejected(): void
     {
         $anna = $this->member('anna', Member::ROLE_ADMIN);
+        $this->member('ben');
         $this->client->loginUser($anna);
         foreach ([['127.0.0.1', 'smtp.example.org'], ['demo', '10.0.0.5'], ['192.168.178.1', '192.168.178.1']] as [$imap, $smtp]) {
             $r = $this->api('POST', '/api/admin/members/'.$anna->getId().'/accounts', ['address' => 'anna@firma.example', 'password' => 'x', 'imapHost' => $imap, 'smtpHost' => $smtp]);

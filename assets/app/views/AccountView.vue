@@ -7,8 +7,7 @@ import IconButton from '../components/IconButton.vue'
 import { createPasskey, passkeysSupported } from '../webauthn'
 
 interface Sess { id: string; device: string; mobile: boolean; current: boolean; remember: boolean; lastSeen: string; since: string }
-interface Ev { event: string; detail: string; device: string; at: string }
-const data = ref<null | { login: string; totp: boolean; backupCodes: number; sessions: Sess[]; events: Ev[] }>(null)
+const data = ref<null | { login: string; totp: boolean; backupCodes: number; sessions: Sess[]; maxDevices: number }>(null)
 const load = async () => { [data.value, keys.value] = await Promise.all([api('GET', '/api/account'), api('GET', '/api/account/passkeys')]) }
 
 // Passkeys
@@ -31,21 +30,6 @@ async function removeKey() {
   try { await api('DELETE', `/api/account/passkeys/${pkDel.value!.id}`); toast('Passkey entfernt'); load() } catch (e: any) { toast(e.message) } finally { pkDel.value = null }
 }
 onMounted(load)
-
-// Protokoll in Alltagssprache; detail ist meist ein Name, eine Adresse oder der Name eines Passkeys
-const EVENTS: Record<string, string | ((d: string) => string)> = {
-  login: 'Angemeldet', login_code_failed: 'Anmeldung mit falschem Code versucht', password_changed: 'Passwort geändert',
-  backup_codes_renewed: 'Neue Notfallcodes erstellt', logout_everywhere: 'Auf allen anderen Geräten abgemeldet',
-  invitation_accepted: 'Zugang eingerichtet', access_reset_done: 'Zugang neu eingerichtet', workspace_team: 'Auf Team umgestellt',
-  passkey_added: (d) => (d ? `Passkey „${d}“ hinzugefügt` : 'Passkey hinzugefügt'), passkey_removed: (d) => (d ? `Passkey „${d}“ entfernt` : 'Passkey entfernt'),
-  workspace_settings: (d) => ({ accent: 'Farbe des Workspace geändert', holidayState: 'Bundesland für die Feiertage geändert', retentionYears: 'Aufbewahrung der Daten geändert', name: 'Name des Workspace geändert' })[d] ?? 'Einstellungen des Workspace geändert',
-  signature_updated: (d) => (d === state.me.name ? 'Deine Signatur geändert' : `Signatur von ${d} geändert`),
-  invitation_created: (d) => `${d} eingeladen`, invitation_removed: (d) => `Einladung für ${d} zurückgezogen`,
-  member_updated: (d) => (d === state.me.name ? 'Deine Angaben geändert' : `Angaben von ${d} geändert`), access_reset: (d) => `Zugang von ${d} zurückgesetzt`, member_removed: (d) => `${d} aus dem Workspace entfernt`,
-  shared_created: (d) => `Gemeinsames Postfach ${d} eingerichtet`, shared_removed: (d) => `Gemeinsames Postfach ${d} entfernt`,
-  account_protected: (d) => (d === state.me.name ? 'Postfach für dich eingerichtet' : `Postfach für ${d} eingerichtet`), account_removed: (d) => `Postfach ${d} entfernt`,
-}
-const say = (e: Ev) => { const t = EVENTS[e.event]; return typeof t === 'function' ? t(e.detail) : t ?? 'Änderung im Workspace' }
 
 // Passwort ändern
 const pw = ref<null | { current: string; next: string; again: string; error: string; busy: boolean }>(null)
@@ -123,12 +107,7 @@ async function logoutAll() { await api('DELETE', '/api/account/sessions'); toast
         <div class="w">{{ s.device }}{{ s.current ? ' · dieses Gerät' : '' }}<small>{{ s.current ? 'gerade eben' : (s.remember ? 'angemeldet bleiben · ' : '') + 'zuletzt ' + when(s.lastSeen) }}</small></div>
         <button v-if="!s.current" class="btn" type="button" @click="logoutOne(s)">Abmelden</button>
       </div>
-      <div class="prow"><div class="w"></div><button class="btn" type="button" :disabled="data.sessions.length < 2" @click="logoutAll">Überall abmelden</button></div>
-    </div>
-    <div class="gt">Letzte Ereignisse</div>
-    <div class="group">
-      <div v-for="(e, i) in data.events" :key="i" class="prow"><div class="w">{{ say(e) }}<small>{{ when(e.at) }} · {{ e.device }}</small></div><span v-if="e.event === 'login_code_failed'" class="pill warn">Hinweis</span></div>
-      <div v-if="!data.events.length" class="prow"><div class="w"><small style="margin:0">Noch keine Ereignisse</small></div></div>
+      <div class="prow"><div class="w"><small style="margin:0">{{ data.sessions.length }} von {{ data.maxDevices }} Geräten</small></div><button class="btn" type="button" :disabled="data.sessions.length < 2" @click="logoutAll">Überall abmelden</button></div>
     </div>
   </template>
 

@@ -46,7 +46,7 @@ final class DataExportCommand extends Command
             'person' => [
                 'name' => $m->getName(), 'benutzername' => $m->getLogin(), 'farbe' => $m->getColor(), 'rolle' => $m->getRole(),
                 'angelegt' => $m->getCreatedAt()->format(DATE_ATOM), 'zuletzt_aktiv' => $m->getLastActiveAt()?->format(DATE_ATOM),
-                'urlaubstage_pro_jahr' => $m->getVacationDays(), 'resturlaub' => $m->getCarryOver(),
+                'urlaubstage_pro_jahr' => $m->getVacationDays(),
                 'signatur' => $m->getSignature(), 'eigenes_bild' => null !== $m->getAvatar(), 'arbeitstage' => $m->getWorkdays(), 'homeoffice_tage' => $m->getHomeofficeDays(),
                 'zwei_faktor' => $m->hasTotp() ? 'eingerichtet' : 'nicht eingerichtet', 'notfallcodes_uebrig' => $m->countBackupCodes(),
             ],

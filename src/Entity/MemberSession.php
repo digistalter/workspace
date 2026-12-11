@@ -30,6 +30,17 @@ class MemberSession
     #[ORM\Column]
     private \DateTimeImmutable $lastSeen;
 
+    /** Höchstens so viele Geräte je Person */
+    public const MAX = 5;
+    /** Ohne „Angemeldet bleiben“ endet die Sitzung nach 8 Stunden ohne Aufruf */
+    public const IDLE = 28800;
+    /** „Angemeldet bleiben“ gilt 30 Tage */
+    public const REMEMBER = 2592000;
+
+    /** Serie des „Angemeldet bleiben“-Tokens dieses Geräts, damit Abmelden es auch beendet */
+    #[ORM\Column(length: 88, nullable: true)]
+    private ?string $rememberSeries = null;
+
     public function __construct(string $sessionId, Member $member, string $agent, bool $remember)
     {
         $this->sessionId = $sessionId;
@@ -46,4 +57,14 @@ class MemberSession
     public function getCreatedAt(): \DateTimeImmutable { return $this->createdAt; }
     public function getLastSeen(): \DateTimeImmutable { return $this->lastSeen; }
     public function seen(): void { $this->lastSeen = new \DateTimeImmutable(); }
+    public function getRememberSeries(): ?string { return $this->rememberSeries; }
+    public function setRememberSeries(string $series): void { $this->rememberSeries = $series; $this->remember = true; }
+
+    /** Noch angemeldet? Ohne Aufruf endet eine Sitzung nach 8 Stunden, mit „Angemeldet bleiben“ nach 30 Tagen. */
+    public function isAlive(?\DateTimeImmutable $now = null): bool
+    {
+        $age = ($now ?? new \DateTimeImmutable())->getTimestamp() - $this->lastSeen->getTimestamp();
+
+        return $age < ($this->remember ? self::REMEMBER : self::IDLE);
+    }
 }

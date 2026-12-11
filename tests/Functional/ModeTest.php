@@ -13,9 +13,6 @@ final class ModeTest extends WorkspaceTestCase
 {
     private function single(): Member
     {
-        $ws = $this->em()->find(WorkspaceSettings::class, 1);
-        $ws->chooseMode(WorkspaceSettings::MODE_SINGLE);
-        $this->em()->flush();
         $me = $this->member('alex', Member::ROLE_ADMIN);
         $this->client->loginUser($me);
 
@@ -24,16 +21,12 @@ final class ModeTest extends WorkspaceTestCase
 
     public function testSingleHasNoTeamFunctions(): void
     {
-        $me = $this->single();
+        $this->single();
         $w = $this->api('GET', '/api/admin/workspace');
         self::assertTrue($w['single']);
-        self::assertSame(1, $w['maxPeople']);
 
-        $this->api('POST', '/api/admin/invitations', ['name' => 'Ben']);
-        self::assertSame(409, $this->httpStatus());
         $this->api('POST', '/api/admin/shared', ['name' => 'Info', 'address' => 'info@beispiel.example', 'password' => 'x']);
         self::assertSame(409, $this->httpStatus());
-
         $note = $this->api('POST', '/api/notes', ['title' => 'Idee']);
         $this->api('PUT', '/api/notes/'.$note['id'].'/share', ['all' => true]);
         self::assertSame(409, $this->httpStatus());
@@ -41,36 +34,85 @@ final class ModeTest extends WorkspaceTestCase
         // Kontakte sind immer privat
         $c = $this->api('POST', '/api/contacts', ['address' => 'lena@beispiel.example', 'name' => 'Lena', 'shared' => true]);
         self::assertFalse($c['shared']);
-        $c = $this->api('PATCH', '/api/contacts/'.$c['id'], ['shared' => true]);
-        self::assertFalse($c['shared']);
 
-        // Die App weiß Bescheid
         $this->client->request('GET', '/kalender');
         self::assertStringContainsString('"single":true', (string) $this->client->getResponse()->getContent());
-        self::assertSame($me->getId(), $this->api('GET', '/api/people')[0]['id'] ?? $me->getId());
     }
 
-    public function testSingleBecomesTeamOnceAndForAll(): void
+    public function testInvitationMakesTeamAtOnce(): void
     {
         $this->single();
-        $w = $this->api('POST', '/api/admin/team');
-        self::assertSame(200, $this->httpStatus());
-        self::assertFalse($w['single']);
-        self::assertSame(Member::MAX_PEOPLE, $w['maxPeople']);
         $r = $this->api('POST', '/api/admin/invitations', ['name' => 'Ben']);
         self::assertSame(200, $this->httpStatus());
         self::assertStringContainsString('/einladung/', $r['link']);
-        // Ein zweites Mal ändert nichts, zurück gibt es nicht
-        self::assertFalse($this->api('POST', '/api/admin/team')['single']);
-        self::assertFalse($this->em()->find(WorkspaceSettings::class, 1)->isSingle());
+        $w = $this->api('GET', '/api/admin/workspace');
+        self::assertFalse($w['single']);
+        // Postfächer lassen sich schon vorbereiten
+        self::assertTrue($w['lastOther']);
+        self::assertNull($w['shrinkInvitation']);
+        $this->client->request('GET', '/kalender');
+        self::assertStringContainsString('"single":false', (string) $this->client->getResponse()->getContent());
+
+        // Einladung zurückziehen: wieder Single
+        $this->api('DELETE', '/api/admin/invitations/'.$w['invitations'][0]['id']);
+        self::assertSame(200, $this->httpStatus());
+        self::assertTrue($this->api('GET', '/api/admin/workspace')['single']);
     }
 
-    public function testExistingWorkspacesStayTeam(): void
+    public function testShrinkingToOneAsksAndHandsOverSharedThings(): void
     {
-        $this->client->loginUser($this->member('anna', Member::ROLE_ADMIN));
-        self::assertFalse($this->api('GET', '/api/admin/workspace')['single']);
-        $this->api('POST', '/api/admin/invitations', ['name' => 'Ben']);
+        $anna = $this->member('anna', Member::ROLE_ADMIN);
+        $ben = $this->member('ben');
+        $this->client->loginUser($ben);
+        $n = $this->api('POST', '/api/notes', ['title' => 'Bens Liste']);
+        $this->api('PUT', '/api/notes/'.$n['id'].'/share', ['all' => true]);
+        $c = $this->api('POST', '/api/contacts', ['address' => 'lena@beispiel.example', 'name' => 'Lena', 'shared' => true]);
+        self::assertTrue($c['shared']);
+
+        // Eigene Sitzung für Anna: Bens Sitzungen enden beim Entfernen
+        $this->client->getCookieJar()->clear();
+        $this->client->loginUser($anna);
+        $w = $this->api('GET', '/api/admin/workspace');
+        self::assertSame(['notes' => 1, 'contacts' => 1], $w['shrinkMembers'][(string) $ben->getId()]);
+        $r = $this->api('DELETE', '/api/admin/members/'.$ben->getId());
+        self::assertSame(409, $this->httpStatus());
+        self::assertSame(['notes' => 1, 'contacts' => 1], $r['shrink']);
+
+        $this->api('DELETE', '/api/admin/members/'.$ben->getId().'?shared=keep');
         self::assertSame(200, $this->httpStatus());
+        $notes = $this->api('GET', '/api/notes');
+        self::assertContains('Bens Liste', array_column($notes['notes'] ?? $notes, 'title'));
+        $contacts = $this->api('GET', '/api/contacts');
+        $lena = array_values(array_filter($contacts['contacts'] ?? $contacts, static fn ($x) => 'lena@beispiel.example' === $x['address']));
+        self::assertCount(1, $lena);
+        self::assertFalse($lena[0]['shared']);
+        self::assertTrue($this->api('GET', '/api/admin/workspace')['single']);
+    }
+
+    public function testShrinkingToOneCanDeleteSharedThings(): void
+    {
+        $anna = $this->member('anna', Member::ROLE_ADMIN);
+        $this->client->loginUser($anna);
+        $this->api('POST', '/api/admin/invitations', ['name' => 'Ben']);
+        $this->api('POST', '/api/contacts', ['address' => 'lena@beispiel.example', 'name' => 'Lena', 'shared' => true]);
+        $w = $this->api('GET', '/api/admin/workspace');
+        self::assertSame(['notes' => 0, 'contacts' => 1], $w['shrinkInvitation']);
+        $this->api('DELETE', '/api/admin/invitations/'.$w['invitations'][0]['id'].'?shared=delete');
+        self::assertSame(200, $this->httpStatus());
+        $contacts = $this->api('GET', '/api/contacts');
+        self::assertSame([], array_values(array_filter($contacts['contacts'] ?? $contacts, static fn ($x) => 'lena@beispiel.example' === ($x['address'] ?? ''))));
+    }
+
+    public function testTeamStaysWithMoreThanTwo(): void
+    {
+        $anna = $this->member('anna', Member::ROLE_ADMIN);
+        $ben = $this->member('ben');
+        $this->member('clara');
+        $this->client->loginUser($anna);
+        self::assertFalse($this->api('GET', '/api/admin/workspace')['lastOther']);
+        $this->api('DELETE', '/api/admin/members/'.$ben->getId());
+        self::assertSame(200, $this->httpStatus());
+        self::assertFalse($this->api('GET', '/api/admin/workspace')['single']);
     }
 
     public function testPastHomeofficeStaysWhenFixedDaysChange(): void

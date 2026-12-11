@@ -32,8 +32,9 @@ final class CronRunner
         private readonly \App\Install\SchemaUpdater $schema,
         private readonly \App\Notes\NoteContent $notes,
         private readonly \App\Mail\MailRules $rules,
-        private readonly \App\Calendar\Booking $booking,
         private readonly \App\Calendar\PresenceHistory $presence,
+        private readonly \App\Service\Team $team,
+        private readonly \App\Security\Devices $devices,
         #[\Symfony\Component\DependencyInjection\Attribute\Autowire('%kernel.cache_dir%')] private readonly string $cacheDir = '',
     ) {}
 
@@ -64,17 +65,22 @@ final class CronRunner
 
             // Aufräumen (schnell, jedes Mal)
             $this->cleanup($now, $ws->getRetentionYears());
-            $this->booking->cleanup($now);
             $this->presence->fixPast($now->setTime(0, 0));
+            $this->devices->cleanup();
             $done[] = 'aufgeräumt';
 
             // Postausgang erneut senden, dann ungelesene Mails je Konto zählen
             if ($this->mail->retryOutbox() > 0) {
                 $done[] = 'gesendet';
             }
+            $single = $this->team->isSingle();
             foreach ($this->em->getRepository(\App\Entity\MailAccount::class)->findBy([], ['id' => 'ASC']) as $acc) {
                 if ($left() < 12) {
                     break;
+                }
+                // Gemeinsame Postfächer ruhen, solange der Workspace Single ist
+                if ($single && $acc->isShared()) {
+                    continue;
                 }
                 if (null !== $acc->getNextCheck() && $acc->getNextCheck() > $now) {
                     continue;

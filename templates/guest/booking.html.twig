@@ -3,7 +3,7 @@
 {% block card %}
 {% if gone %}
   <h2>Link nicht mehr gültig</h2>
-  <p class="alead">Dieser Link wurde schon genutzt oder ist abgelaufen.</p>
+  <p class="alead">Diesen Terminlink gibt es nicht mehr.</p>
 {% else %}
   {% set link = path('booking', {token: token}) %}
   {% if done %}
@@ -18,7 +18,8 @@
   {% else %}
     <div class="bkwho">{{ block('avatar') }}<div><b>{{ host }}</b></div></div>
     <h2 class="bkt">{{ title }}</h2>
-    <div class="bkmeta"><span>{{ kindLabel }}</span><span>{{ duration }} Minuten</span>{% if place %}<span>{{ place }}</span>{% endif %}</div>
+    <div class="bkmeta">{% for k in kinds %}<span>{{ k.label }}</span>{% endfor %}<span>{{ duration }} Minuten</span></div>
+    {% if place %}<p class="bkplace"><b>Ort</b>{{ place|nl2br }}</p>{% endif %}
     {% if error %}<div class="err">{{ error }}</div>{% endif %}
 
     {% if not days|filter(d => d.free) %}
@@ -40,9 +41,18 @@
       <form method="post" action="{{ link }}?tag={{ day }}&amp;zeit={{ time }}">
         <input type="hidden" name="_token" value="{{ csrf_token('booking' ~ token) }}">
         <input class="bkhp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-        <label class="field"><span>Name</span><input class="inp" name="name" value="{{ form.name }}" autocomplete="name" required></label>
+        {% if kinds|length > 1 %}
+        <div class="field"><span>Wie soll der Termin stattfinden?</span>
+          <div class="bkkinds">{% for k in kinds %}<label><input type="radio" name="kind" value="{{ k.k }}"{{ form.kind == k.k ? ' checked' }} required><span>{{ k.label }}</span></label>{% endfor %}</div>
+        </div>
+        {% else %}<input type="hidden" name="kind" value="{{ kinds[0].k }}">{% endif %}
+        <div class="row2">
+          <label class="field"><span>Vorname</span><input class="inp" name="first" value="{{ form.first }}" autocomplete="given-name" required></label>
+          <label class="field"><span>Nachname</span><input class="inp" name="last" value="{{ form.last }}" autocomplete="family-name" required></label>
+        </div>
         <label class="field"><span>E-Mail</span><input class="inp" type="email" name="email" value="{{ form.email }}" autocomplete="email" required></label>
-        <label class="field"><span>{{ kind == 'phone' ? 'Telefon für den Rückruf' : 'Telefon' }}</span><input class="inp" type="tel" name="phone" value="{{ form.phone }}" autocomplete="tel"{% if kind == 'phone' %} required{% else %} placeholder="optional"{% endif %}></label>
+        {% set onlyPhone = kinds|length == 1 and kinds[0].k == 'phone' %}
+        <label class="field bkphone"><span>Telefon<em> für den Rückruf</em></span><input class="inp" type="tel" name="phone" value="{{ form.phone }}" autocomplete="tel"{% if onlyPhone %} required{% else %} placeholder="optional"{% endif %}></label>
         <label class="field"><span>Nachricht</span><textarea class="inp" name="message" rows="3" placeholder="optional">{{ form.message }}</textarea></label>
         <button class="btn sug wide" type="submit">Termin buchen</button>
       </form>

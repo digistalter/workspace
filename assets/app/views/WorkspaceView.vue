@@ -7,9 +7,10 @@ import { api, avStyle, state, toast, when } from '../api'
 
 interface M { id: number; name: string; first: string; login: string; color: string; role: 'admin' | 'user'; lastActive: string | null; avatar: string | null }
 interface Inv { id: number; name: string; color: string; expiresAt: string; expired: boolean }
-interface W { single: boolean; name: string; accent: string; accents: string[]; themeCss: string; holidayState: string; retentionYears: number; states: string[]; colors: string[]; maxPeople: number; members: M[]; invitations: Inv[] }
+interface Shrink { notes: number; contacts: number }
+interface W { single: boolean; lastOther: boolean; shrinkInvitation: Shrink | null; shrinkMembers: Record<string, Shrink>; name: string; accent: string; accents: string[]; themeCss: string; holidayState: string; retentionYears: number; states: string[]; colors: string[]; maxPeople: number; members: M[]; invitations: Inv[] }
 const w = ref<W | null>(null)
-const load = async () => { w.value = await api<W>('GET', '/api/admin/workspace') }
+const load = async () => { w.value = await api<W>('GET', '/api/admin/workspace'); state.single = w.value.single }
 onMounted(load)
 
 const used = computed(() => (w.value ? w.value.members.length + w.value.invitations.filter((i) => !i.expired).length : 0))
@@ -30,7 +31,12 @@ async function sendInvite() {
   try { const r = await api<{ link: string }>('POST', '/api/admin/invitations', { name: i.name, color: i.color, role: i.role }); i.link = r.link; i.busy = false; load() }
   catch (e) { i.error = (e as Error).message; i.busy = false }
 }
-async function uninvite(x: Inv) { await api('DELETE', '/api/admin/invitations/' + x.id); toast(`Einladung für ${x.name} zurückgezogen`); load() }
+// Bleibt danach nur eine Person, wird vorher entschieden, was mit Geteiltem passiert
+const shared = ref<'keep' | 'delete'>('keep')
+const shrinkText = (q: Shrink) => [q.notes ? `${q.notes} geteilte ${q.notes === 1 ? 'Notiz' : 'Notizen'}` : '', q.contacts ? `${q.contacts} gemeinsame ${q.contacts === 1 ? 'Kontakt' : 'Kontakte'}` : ''].filter(Boolean).join(' und ')
+const unInv = ref<Inv | null>(null)
+function askUninvite(x: Inv) { if (w.value!.lastOther) { shared.value = 'keep'; unInv.value = x } else uninvite(x) }
+async function uninvite(x: Inv) { await api('DELETE', `/api/admin/invitations/${x.id}?shared=${shared.value}`); unInv.value = null; toast(`Einladung für ${x.name} zurückgezogen`); load() }
 const copy = (t: string) => { navigator.clipboard?.writeText(t); toast('Link kopiert') }
 
 // Bearbeiten, zurücksetzen, entfernen
@@ -41,7 +47,7 @@ function openEdit(m: M) { edit.value = { m, name: m.name, color: m.color, role: 
 // Gemeinsame Termine beim Entfernen weitergeben
 const heirCount = ref(0)
 const heir = ref(0)
-async function askRemove() { const e = edit.value!; heirCount.value = (await api<{ count: number }>('GET', `/api/admin/members/${e.m.id}/shared-events`)).count; heir.value = state.me.id; e.confirm = 'remove' }
+async function askRemove() { const e = edit.value!; heirCount.value = (await api<{ count: number }>('GET', `/api/admin/members/${e.m.id}/shared-events`)).count; heir.value = state.me.id; shared.value = 'keep'; e.confirm = 'remove' }
 async function saveEdit() {
   const e = edit.value!
   e.busy = true
@@ -51,19 +57,10 @@ async function saveEdit() {
 async function doReset() { const e = edit.value!; const r = await api<{ link: string }>('POST', `/api/admin/members/${e.m.id}/reset`); e.confirm = undefined; e.link = r.link }
 async function doRemove() {
   const e = edit.value!
-  try { await api('DELETE', `/api/admin/members/${e.m.id}?takeover=${heir.value}`); toast(`${e.m.first} entfernt`); edit.value = null; load() }
+  try { await api('DELETE', `/api/admin/members/${e.m.id}?takeover=${heir.value}&shared=${shared.value}`); toast(`${e.m.first} entfernt`); edit.value = null; load() }
   catch (x) { e.error = (x as Error).message; e.confirm = undefined }
 }
 
-
-// Single → Team: einmalig und endgültig, bestätigt im Knopf selbst
-const teamAsk = ref(false)
-const teamBusy = ref(false)
-async function becomeTeam() {
-  teamBusy.value = true
-  try { w.value = await api<W>('POST', '/api/admin/team'); state.single = false; teamAsk.value = false; toast('Auf Team umgestellt') }
-  catch (e) { toast((e as Error).message) } finally { teamBusy.value = false }
-}
 
 // Farbe des Workspace: Vorschläge oder eigene Farbe; der Server sorgt für lesbare Abstufungen
 async function setAccent(c: string) {
@@ -82,28 +79,7 @@ async function setRetention(y: string) { w.value = await api<W>('PUT', '/api/adm
 
 <template>
   <h2>Workspace</h2>
-  <template v-if="w && w.single">
-    <div class="group teamup">
-      <div class="prow go" @click="openEdit(w.members[0])">
-        <span class="avatar" :style="avStyle(w.members[0])">{{ w.members[0].name[0] }}</span>
-        <div class="w">Single<small>{{ w.members[0].name }} · {{ w.members[0].login }}</small></div>
-        <button class="btn" type="button">Bearbeiten</button><Icon name="next" class="chev" />
-      </div>
-      <div class="tup">
-        <p>Als Team kannst du bis zu 9 Personen einladen.</p>
-        <ul>
-          <li><Icon name="check" />Gemeinsame Postfächer mit Zuständigkeit</li>
-          <li><Icon name="check" />Notizen und Kontakte teilen</li>
-          <li><Icon name="check" />Aufgaben vergeben, Termine mit dem Team</li>
-          <li><Icon name="check" />Wer heute Urlaub hat oder im Homeoffice ist</li>
-        </ul>
-        <p>Deine Daten bleiben privat. Zurück zu Single geht danach nicht mehr.</p>
-        <div v-if="teamAsk" class="tbtns"><button class="btn" type="button" @click="teamAsk = false">Abbrechen</button><button class="btn sug" type="button" :disabled="teamBusy" @click="becomeTeam">Endgültig umstellen</button></div>
-        <button v-else class="btn sug tone" type="button" @click="teamAsk = true"><Icon name="people" /> Team einrichten</button>
-      </div>
-    </div>
-  </template>
-  <template v-if="w && !w.single">
+  <template v-if="w">
     <div class="seats">
       <i v-for="n in w.maxPeople" :key="n" :class="n <= w.members.length ? 'on' : n <= used ? 'inv' : ''"></i>
       <span><b>{{ used }} von {{ w.maxPeople }}</b> Plätzen belegt<template v-if="w.invitations.length"> · {{ w.invitations.length }} eingeladen</template></span>
@@ -119,7 +95,7 @@ async function setRetention(y: string) { w.value = await api<W>('PUT', '/api/adm
         <span class="avatar" :style="{ background: i.color }">{{ i.name[0] }}</span>
         <div class="w">{{ i.name }}<small>{{ i.expired ? 'Link abgelaufen' : 'Link gilt bis ' + date(i.expiresAt) }}</small></div>
         <span class="pill">Eingeladen</span>
-        <button class="btn" type="button" @click="uninvite(i)">Zurückziehen</button>
+        <button class="btn" type="button" @click="askUninvite(i)">Zurückziehen</button>
       </div>
       <div class="prow">
         <div class="w"><small v-if="full" style="margin:0">Der Workspace ist voll ({{ w.maxPeople }} von {{ w.maxPeople }}). Entferne jemanden oder eine Einladung, um Platz zu schaffen.</small></div>
@@ -177,9 +153,17 @@ async function setRetention(y: string) { w.value = await api<W>('PUT', '/api/adm
   <AppDialog v-if="edit && edit.confirm === 'remove'" :title="edit.m.first + ' entfernen?'" confirm danger action="Entfernen" @close="edit.confirm = undefined" @act="doRemove">
     <p style="margin-top:0">{{ edit.m.first }} kann sich danach nicht mehr anmelden.</p>
     <label v-if="heirCount" class="field"><span>Gemeinsame Termine von {{ edit.m.first }} übernimmt</span><select v-model="heir" class="inp"><option v-for="m in w!.members.filter((x) => x.id !== edit!.m.id)" :key="m.id" :value="m.id">{{ m.name }}{{ m.id === state.me.id ? ' (du)' : '' }}</option></select></label>
+    <template v-if="w!.lastOther">
+      <div v-if="w!.shrinkMembers[edit.m.id]" class="field"><span>{{ shrinkText(w!.shrinkMembers[edit.m.id]) }}</span><div class="vseg"><button type="button" :class="{ on: shared === 'keep' }" @click="shared = 'keep'">Übernehmen</button><button type="button" :class="{ on: shared === 'delete' }" @click="shared = 'delete'">Löschen</button></div></div>
+      <p class="small" style="margin-top:0">Danach bist du allein im Workspace. Gemeinsame Postfächer werden abgeschaltet.</p>
+    </template>
     <ul class="small" style="padding-left:18px;margin:0"><li>Die Daten von {{ edit.m.first }} werden aus dem Workspace gelöscht. Die nächtliche Sicherung enthält sie noch 30 Tage.</li><li>Die Mails beim Mail-Anbieter bleiben unberührt.</li></ul>
   </AppDialog>
 
+  <AppDialog v-if="unInv" :title="'Einladung für ' + unInv.name + ' zurückziehen?'" confirm danger action="Zurückziehen" @close="unInv = null" @act="uninvite(unInv)">
+    <div v-if="w!.shrinkInvitation" class="field"><span>{{ shrinkText(w!.shrinkInvitation) }}</span><div class="vseg"><button type="button" :class="{ on: shared === 'keep' }" @click="shared = 'keep'">Übernehmen</button><button type="button" :class="{ on: shared === 'delete' }" @click="shared = 'delete'">Löschen</button></div></div>
+    <p class="small" style="margin:0">Danach bist du allein im Workspace. Gemeinsame Postfächer werden abgeschaltet.</p>
+  </AppDialog>
 
   <!-- Feiertage -->
   <AppDialog v-if="hol" title="Feiertage" @close="hol = false">

@@ -55,8 +55,39 @@ final class AccessTest extends WorkspaceTestCase
         self::assertSelectorExists('#app');
         $data = $this->api('GET', '/api/account');
         self::assertSame('anna', $data['login']);
-        self::assertSame('login', $data['events'][0]['event']);
+        self::assertSame('login', $this->em()->getRepository(\App\Entity\AuditEntry::class)->findOneBy([], ['id' => 'DESC'])?->getEvent());
         self::assertCount(1, $data['sessions']);
+    }
+
+    public function testAtMostFiveDevices(): void
+    {
+        $anna = $this->member('anna', Member::ROLE_ADMIN);
+        $em = $this->em();
+        // Fünf andere Geräte, dazu ein abgelaufenes, das nicht mehr zählt
+        foreach (range(1, 6) as $i) {
+            $s = new \App\Entity\MemberSession(str_repeat((string) $i, 26), $anna, 'Mozilla/5.0 (Gerät '.$i.')', false);
+            if (6 === $i) {
+                (new \ReflectionProperty(\App\Entity\MemberSession::class, 'lastSeen'))->setValue($s, new \DateTimeImmutable('-9 hours'));
+            }
+            $em->persist($s);
+        }
+        $em->flush();
+
+        $this->client->loginUser($anna);
+        $this->client->request('GET', '/kalender');
+        self::assertResponseRedirects('/anmelden/geraete');
+        $this->api('GET', '/api/account');
+        self::assertSame(409, $this->httpStatus());
+        $page = $this->client->request('GET', '/anmelden/geraete');
+        self::assertSelectorTextContains('h2', 'Zu viele Geräte');
+        self::assertCount(5, $page->filter('.devrow'));
+
+        $this->client->submit($page->filter('.devrow button')->first()->form());
+        self::assertResponseRedirects('/');
+        $data = $this->api('GET', '/api/account');
+        self::assertSame(200, $this->httpStatus());
+        self::assertCount(5, $data['sessions']);
+        self::assertSame(1, \count(array_filter($data['sessions'], static fn ($x) => $x['current'])));
     }
 
     public function testApiRejectsChangesWithoutOwnHeader(): void

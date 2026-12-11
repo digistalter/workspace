@@ -210,8 +210,18 @@ final class CalendarView
                 $next = $e->getStartsAt();
             }
         }
-        $total = null === $me->getVacationDays() ? null : $me->getVacationDays() + $me->getCarryOver();
+        // Jedes Jahr beginnt mit den vollen Tagen, Resturlaub wird nicht übernommen
+        return ['year' => $year, 'used' => $used, 'total' => $me->getVacationDays(), 'next' => $next?->format('Y-m-d')];
+    }
 
-        return ['year' => $year, 'used' => $used, 'total' => $total, 'perYear' => $me->getVacationDays(), 'carry' => $me->getCarryOver(), 'next' => $next?->format('Y-m-d')];
+    /** Eingetragene Urlaubstage in einem Jahr */
+    public function vacationIn(Member $me, int $year): float
+    {
+        $used = 0.0;
+        foreach ($this->em->getRepository(Event::class)->findBy(['owner' => $me, 'kind' => 'vac']) as $e) {
+            $used += (float) (($e->getVacationDays() ?? [])[$year] ?? 0);
+        }
+
+        return $used;
     }
 }

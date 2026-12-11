@@ -37,23 +37,14 @@
   <div class="aactions"><button class="btn wide" name="back" value="1" formnovalidate>Zurück</button><button class="btn sug wide" type="submit">Verbinden</button></div>
 
 {% elseif step == 4 %}
-  <h2>Wer nutzt den Workspace?</h2>
-  <p class="alead">Aus Single kannst du später ein Team machen, aber nicht umgekehrt.</p>
-  <div class="mchoice">
-    <label><input type="radio" name="mode" value="single"{{ mode == 'single' ? ' checked' }}><span class="mci"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c1.2-3.6 3.8-5.5 7-5.5s5.8 1.9 7 5.5"/></svg></span><span class="w"><b>Single</b><small>Nur für dich. Kalender, Aufgaben, E-Mail, Kontakte und Notizen für dich allein.</small></span><span class="rd"></span></label>
-    <label><input type="radio" name="mode" value="team"{{ mode == 'team' ? ' checked' }}><span class="mci"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.4"/><path d="M3.5 19c.9-3 2.9-4.6 5.5-4.6s4.6 1.6 5.5 4.6M15 15c2.6-.4 4.6.9 5.5 3.6"/></svg></span><span class="w"><b>Team</b><small>Bis zu 10 Personen. Mit gemeinsamen Postfächern, geteilten Notizen und Aufgaben füreinander.</small></span><span class="rd"></span></label>
-  </div>
-  <div class="aactions"><button class="btn wide" name="back" value="1" formnovalidate>Zurück</button><button class="btn sug wide" type="submit">Weiter</button></div>
-
-{% elseif step == 5 %}
   <h2>Feiertage</h2>
   {% if error %}<div class="err">{{ error }}</div>{% endif %}
   <label class="field"><span>Bundesland</span><select class="inp" name="state" autofocus><option value="">Nur bundesweite Feiertage</option>{% for s in states %}<option{{ s == 'Nordrhein-Westfalen' ? ' selected' }}>{{ s }}</option>{% endfor %}</select></label>
   <div class="aactions"><button class="btn wide" name="back" value="1" formnovalidate>Zurück</button><button class="btn sug wide" type="submit">Weiter</button></div>
 
-{% elseif step == 6 %}
+{% elseif step == 5 %}
   <h2>Dein Zugang</h2>
-  <p class="alead">{{ single ? 'Damit meldest du dich an.' : 'Du bist der erste Admin des Workspace.' }}</p>
+  <p class="alead">Du bist der erste Admin des Workspace.</p>
   {% if error %}<div class="err">{{ error }}</div>{% endif %}
   <label class="field"><span>Dein Name</span><input class="inp" name="name" maxlength="80" required autofocus></label>
   <label class="field"><span>Benutzername</span><input class="inp" name="login" maxlength="40" required autocomplete="username"></label>
@@ -61,10 +52,10 @@
   <label class="field"><span>Passwort wiederholen</span><input class="inp" type="password" name="password2" minlength="12" required autocomplete="new-password"></label>
   <div class="aactions"><button class="btn wide" name="back" value="1" formnovalidate>Zurück</button><button class="btn sug wide" type="submit">Weiter</button></div>
 
-{% elseif step == 7 %}
+{% elseif step == 6 %}
   {% include 'auth/_totp.html.twig' %}
 
-{% elseif step == 8 %}
+{% elseif step == 7 %}
   {% include 'auth/_codes.html.twig' %}
 
 {% else %}

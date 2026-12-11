@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\Calendar\Booking;
 use App\Calendar\GuestInvites;
 use App\Entity\BookingLink;
+use App\Entity\EventGuest;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -15,51 +17,60 @@ use Symfony\Component\Routing\Attribute\Route;
 #[Route('/api/booking-links')]
 final class BookingLinkController extends ApiBase
 {
-    public function __construct(private readonly EntityManagerInterface $em, private readonly GuestInvites $invites) {}
+    public function __construct(private readonly EntityManagerInterface $em, private readonly GuestInvites $invites, private readonly Booking $booking) {}
 
     #[Route('', methods: ['GET'])]
     public function list(Request $r): JsonResponse
     {
         $me = $this->me();
         $now = new \DateTimeImmutable();
-        $open = [];
+        $links = [];
         $booked = [];
         foreach ($this->em->getRepository(BookingLink::class)->findBy(['owner' => $me], ['createdAt' => 'DESC']) as $l) {
-            if (null !== $l->getBookedAt()) {
-                if (null !== $l->getEvent() && null === $l->getEvent()->getCancelledAt() && $l->getEvent()->getEndsAt() >= $now) {
-                    $booked[] = $this->linkJson($l, $r);
-                }
-            } elseif ($l->isOpen($now)) {
-                $open[] = $this->linkJson($l, $r);
+            $upcoming = $this->booking->bookings($l, $now);
+            $links[] = $this->linkJson($l, $r) + ['upcoming' => \count($upcoming)];
+            foreach ($upcoming as $e) {
+                $booked[] = ['id' => $e->getId(), 'linkId' => $l->getId(), 'title' => $l->getTitle(), 'kinds' => $l->getKinds(),
+                    'guest' => $this->em->getRepository(EventGuest::class)->findOneBy(['event' => $e])?->getName() ?? '', 'start' => $e->getStartsAt()->format('Y-m-d\\TH:i')];
             }
         }
-        usort($booked, static fn (array $a, array $b) => strcmp((string) $a['start'], (string) $b['start']));
+        usort($booked, static fn (array $a, array $b) => strcmp($a['start'], $b['start']));
 
-        return new JsonResponse(['open' => $open, 'booked' => $booked, 'mailbox' => [] !== $this->invites->accounts($me)]);
+        return new JsonResponse(['links' => $links, 'booked' => $booked, 'mailbox' => [] !== $this->invites->accounts($me)]);
     }
 
     #[Route('', methods: ['POST'])]
     public function create(Request $r): JsonResponse
     {
         $b = $this->body($r);
-        $kind = (string) ($b['kind'] ?? 'video');
-        $location = trim((string) ($b['location'] ?? ''));
-        if ('video' === $kind && '' !== $location && !preg_match('#^https?://\S+$#i', $location)) {
+        $kinds = array_values(array_intersect(BookingLink::KINDS, array_map('strval', (array) ($b['kinds'] ?? []))));
+        if ([] === $kinds) {
+            return $this->fail('Bitte wähle mindestens eine Art.');
+        }
+        $video = \in_array('video', $kinds, true) ? trim((string) ($b['videoUrl'] ?? '')) : '';
+        $address = \in_array('place', $kinds, true) ? trim((string) ($b['address'] ?? '')) : '';
+        if ('' !== $video && !preg_match('#^https?://\S+$#i', $video)) {
             return $this->fail('Der Videolink muss mit https:// beginnen.');
+        }
+        if (\in_array('place', $kinds, true) && '' === $address) {
+            return $this->fail('Bitte gib die Adresse für Termine vor Ort an.');
         }
         $l = new BookingLink($this->me(), (int) ($b['days'] ?? 14));
         $l->setTitle((string) ($b['title'] ?? ''));
-        $l->setKind($kind);
-        $l->setLocation('phone' === $l->getKind() ? '' : $location);
+        $l->setKinds($kinds);
+        $l->setVideoUrl($video);
+        $l->setAddress($address);
         $l->setDuration((int) ($b['duration'] ?? 30));
         $l->setBuffers((int) ($b['bufferBefore'] ?? 0), (int) ($b['bufferAfter'] ?? 0));
         $l->setLead((int) ($b['lead'] ?? 1440));
+        $l->setMaxPerDay((int) ($b['maxPerDay'] ?? 0));
         $this->em->persist($l);
         $this->em->flush();
 
-        return new JsonResponse($this->linkJson($l, $r), 201);
+        return new JsonResponse($this->linkJson($l, $r) + ['upcoming' => 0], 201);
     }
 
+    /** Löschen: gebuchte Termine bleiben im Kalender */
     #[Route('/{id}', methods: ['DELETE'], requirements: ['id' => '\d+'])]
     public function delete(int $id): JsonResponse
     {
@@ -73,14 +84,10 @@ final class BookingLinkController extends ApiBase
     /** @return array<string, mixed> */
     private function linkJson(BookingLink $l, Request $r): array
     {
-        $ev = $l->getEvent();
-
         return [
-            'id' => $l->getId(), 'title' => $l->getTitle(), 'kind' => $l->getKind(), 'location' => $l->getLocation(),
+            'id' => $l->getId(), 'title' => $l->getTitle(), 'kinds' => $l->getKinds(), 'videoUrl' => $l->getVideoUrl(), 'address' => $l->getAddress(),
             'days' => $l->getDays(), 'duration' => $l->getDuration(), 'bufferBefore' => $l->getBufferBefore(), 'bufferAfter' => $l->getBufferAfter(), 'lead' => $l->getLead(),
-            'url' => $r->getSchemeAndHttpHost().'/termin/'.$l->getToken(),
-            'expires' => $l->getExpiresAt()->modify('-1 day')->format('Y-m-d'),
-            'guest' => $l->getGuestName(), 'eventId' => $ev?->getId(), 'start' => $ev?->getStartsAt()->format('Y-m-d\TH:i'),
+            'maxPerDay' => $l->getMaxPerDay(), 'url' => $r->getSchemeAndHttpHost().'/termin/'.$l->getToken(),
         ];
     }
 }

@@ -64,7 +64,7 @@ final class InvitationController extends AbstractController
                 $login = $reset ? $reset->getLogin() : mb_strtolower(trim((string) $req->request->get('login')));
                 $pw = (string) $req->request->get('password');
                 $taken = !$reset && null !== $this->em->getRepository(Member::class)->findOneBy(['login' => $login]);
-                $full = !$reset && $this->em->getRepository(Member::class)->count([]) >= ($this->em->find(\App\Entity\WorkspaceSettings::class, 1)?->maxPeople() ?? Member::MAX_PEOPLE);
+                $full = !$reset && $this->em->getRepository(Member::class)->count([]) >= Member::MAX_PEOPLE;
                 $error = match (true) {
                     $full => 'Der Workspace ist voll. Bitte wende dich an deinen Admin.',
                     !preg_match('/^[a-z0-9._-]{2,40}$/', $login) => 'Der Benutzername darf nur Kleinbuchstaben, Ziffern, Punkt, Minus und Unterstrich enthalten.',

@@ -49,7 +49,35 @@ async function patch(body: Record<string, unknown>) {
 
 // ---- Schritte ----
 const newStep = ref('')
-const items = () => t.value!.items.map((x) => ({ t: x.t, who: x.who }))
+const items = () => t.value!.items.map((x) => ({ t: x.t, who: x.who, min: x.min ?? null }))
+// Aufwand: Eingabe als 1:30, 90 (Minuten) oder 1,5 h; nur von der zugewiesenen Person
+const fmtMin = (m: number | null | undefined) => (m == null ? '' : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`)
+function parseMin(v: string): number | null | undefined {
+  const s = v.trim().toLowerCase().replace(/\s+/g, '')
+  if (!s) return null
+  let m = /^(\d{1,3}):([0-5]?\d)$/.exec(s)
+  if (m) return Number(m[1]) * 60 + Number(m[2])
+  m = /^(\d{1,3}(?:[.,]\d+)?)(h|std\.?|stunden?)$/.exec(s)
+  if (m || /^\d+[.,]\d+$/.test(s)) return Math.round(parseFloat((m ? m[1] : s).replace(',', '.')) * 60)
+  m = /^(\d{1,4})(m|min\.?|minuten?)?$/.exec(s)
+  return m ? Number(m[1]) : undefined
+}
+const spentLabel = computed(() => (t.value?.spent == null ? 'Keine Angabe' : `${fmtMin(t.value.spent)} Std.`))
+const mayLog = computed(() => !!t.value && t.value.assignee === state.me.id)
+const mayLogStep = (x: { who: number | null }) => !!t.value && (x.who ?? t.value.assignee) === state.me.id
+const minEdit = ref<number | null>(null)
+async function editMin(i: number) { minEdit.value = i; await nextTick(); (document.querySelector('.tstep .tmin input') as HTMLInputElement | null)?.select() }
+async function setSpent(ev: Event) {
+  const el = ev.target as HTMLInputElement; const m = parseMin(el.value)
+  if (m === undefined) { toast('Bitte als Stunden:Minuten eingeben, z. B. 1:30'); el.value = fmtMin(t.value?.spent); return }
+  el.value = fmtMin(m); if (m !== t.value?.spent) await patch({ spent: m })
+}
+async function setMin(i: number, ev: Event) {
+  const el = ev.target as HTMLInputElement; const m = parseMin(el.value); const list = items()
+  if (m === undefined) { toast('Bitte als Stunden:Minuten eingeben, z. B. 1:30'); el.value = fmtMin(list[i].min); return }
+  minEdit.value = null; if (m === list[i].min) return
+  list[i].min = m; await patch({ items: list })
+}
 async function addStep() {
   const v = newStep.value.trim()
   if (!v || !t.value) return
@@ -215,6 +243,11 @@ async function remove() {
           <div class="pl">Von</div>
           <div class="pv ro"><i class="tav" :style="avStyle(member(t.owner))">{{ member(t.owner)?.name[0] }}</i>{{ member(t.owner)?.first }}</div>
         </div>
+        <div v-if="t && t.mode !== 'routine'" class="pg">
+          <div class="pl">Aufwand</div>
+          <label v-if="!t.items.length && mayLog" class="pv pmin"><Icon name="clock" /><input :value="fmtMin(t.spent)" placeholder="0:00" inputmode="numeric" aria-label="Aufwand in Stunden und Minuten" @keydown.enter.prevent="($event.target as HTMLInputElement).blur()" @change="setSpent"><span>Std.</span></label>
+          <div v-else class="pv ro"><Icon name="clock" />{{ spentLabel }}<small v-if="t.items.length && t.spent != null" class="pvs">aus den Schritten</small></div>
+        </div>
         <div v-if="t && t.mode !== 'routine' && (t.blocks.length || mineToDo)" class="pg">
           <div class="pl">Eingeplant</div>
           <div class="pblocks">
@@ -233,6 +266,10 @@ async function remove() {
             <textarea v-if="canEdit" class="tsin" rows="1" :value="x.t" maxlength="200" @keydown.enter.prevent="($event.target as HTMLTextAreaElement).blur()" @input="fitEl($event.target as HTMLTextAreaElement)" @change="renameStep(i, $event)"></textarea>
             <span v-else class="tsin">{{ x.t }}</span>
             <span v-if="!x.done && stepWhen(i)" class="swhen"><Icon name="cal" />{{ stepWhen(i) }}</span>
+            <template v-if="t.mode !== 'routine' && (x.min != null || mayLogStep(x))">
+              <span v-if="minEdit === i" class="tmin on"><Icon name="clock" /><input :value="fmtMin(x.min)" placeholder="0:00" inputmode="numeric" aria-label="Aufwand in Stunden und Minuten" @keydown.enter.prevent="($event.target as HTMLInputElement).blur()" @keydown.esc="minEdit = null" @blur="setMin(i, $event)"></span>
+              <button v-else type="button" class="tmin" :class="{ set: x.min != null }" :disabled="!mayLogStep(x)" :title="x.min != null ? 'Aufwand' : 'Aufwand eintragen'" @click="editMin(i)"><Icon name="clock" /><span v-if="x.min != null">{{ fmtMin(x.min) }}</span></button>
+            </template>
             <span v-if="t.mode !== 'routine' && !state.single" class="pvw" @click.stop>
               <button type="button" class="twho2" :class="{ set: !!stepWho(x) }" :disabled="!canEdit" :title="stepWho(x) ? member(stepWho(x)!)?.first : 'Person'" @click="menu = menu === i ? null : i">
                 <i v-if="stepWho(x)" class="tav" :style="avStyle(member(stepWho(x)!))">{{ member(stepWho(x)!)?.name[0] }}</i><Icon v-else name="user" />

@@ -61,9 +61,6 @@ class Member implements UserInterface, PasswordAuthenticatedUserInterface, TwoFa
     #[ORM\Column(nullable: true)]
     private ?int $vacationDays = null;
 
-    #[ORM\Column(type: Types::DECIMAL, precision: 5, scale: 1, options: ['default' => '0.0'])]
-    private string $carryOver = '0.0';
-
     /** @var list<int> 0 = Montag … 6 = Sonntag */
     #[ORM\Column(type: Types::JSON)]
     private array $workdays = [0, 1, 2, 3, 4];
@@ -121,8 +118,6 @@ class Member implements UserInterface, PasswordAuthenticatedUserInterface, TwoFa
     public function isAdmin(): bool { return self::ROLE_ADMIN === $this->role; }
     public function getVacationDays(): ?int { return $this->vacationDays; }
     public function setVacationDays(?int $d): void { $this->vacationDays = $d; }
-    public function getCarryOver(): float { return (float) $this->carryOver; }
-    public function setCarryOver(float $d): void { $this->carryOver = number_format($d, 1, '.', ''); }
     /** @return list<int> */
     public function getWorkdays(): array { return $this->workdays; }
     /** @param list<int> $d */

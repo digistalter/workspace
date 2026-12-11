@@ -117,6 +117,15 @@ class Event
     #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
     private ?MailAccount $guestAccount = null;
 
+    /** Über diesen Terminlink gebucht; bleibt im Kalender, wenn der Link gelöscht wird */
+    #[ORM\ManyToOne(targetEntity: BookingLink::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?BookingLink $bookingLink = null;
+
+    /** Über einen Terminlink gebucht: Sagt der Gast ab, fällt der Termin weg */
+    #[ORM\Column(options: ['default' => false])]
+    private bool $booked = false;
+
     /** Letzte Änderung durch die einladende Person, z. B. „neue Uhrzeit“ */
     #[ORM\Column(length: 60, nullable: true)]
     private ?string $changeNote = null;
@@ -240,6 +249,9 @@ class Event
     public function isHalfEnd(): bool { return $this->halfEnd; }
     public function setHalf(bool $start, bool $end): void { $this->halfStart = $start; $this->halfEnd = $end; }
     public function getCancelledAt(): ?\DateTimeImmutable { return $this->cancelledAt; }
+    public function getBookingLink(): ?BookingLink { return $this->bookingLink; }
+    public function setBookingLink(?BookingLink $l): void { $this->bookingLink = $l; $this->booked = $this->booked || null !== $l; }
+    public function isBooked(): bool { return $this->booked; }
     public function cancel(): void { $this->cancelledAt = new \DateTimeImmutable(); }
     public function getIcalUid(): string
     {

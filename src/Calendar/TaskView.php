@@ -87,7 +87,7 @@ final class TaskView
         $staleDays = 'open' === $t->getMode() && !$done ? (int) $t->getTouchedAt()->diff($now)->days : 0;
 
         return [
-            'id' => $t->getId(), 'title' => $t->getTitle(), 'note' => $t->getNote(), 'mode' => $t->getMode(),
+            'id' => $t->getId(), 'title' => $t->getTitle(), 'note' => $t->getNote(), 'mode' => $t->getMode(), 'spent' => $t->spentTotal(),
             'due' => $t->getDue()?->format('Y-m-d'), 'rhythm' => $t->getRhythm(), 'rday' => $t->getRday(),
             'owner' => $t->getOwner()->getId(), 'assignee' => $t->getAssignee()->getId(),
             'items' => array_map(static fn (array $x, int $i) => $x + ['planned' => \in_array($i, $covered, true)], $t->itemsFor(), array_keys($t->getItems())),

@@ -396,7 +396,9 @@ final class CalendarController extends ApiBase
         $others = array_values(array_filter($this->em->getRepository(Member::class)->findBy([], ['id' => 'ASC']), static fn (Member $m) => $m !== $me));
 
         return new JsonResponse([
-            'showDetails' => $me->isShowDetails(), 'vacationDays' => $me->getVacationDays(), 'carryOver' => $me->getCarryOver(),
+            'showDetails' => $me->isShowDetails(), 'vacationDays' => $me->getVacationDays(),
+            'vacYear' => $this->view->vacationIn($me, (int) date('Y')), 'vacLast' => $this->view->vacationIn($me, (int) date('Y') - 1),
+            'homeLast' => $this->history->homeDaysLastYear($me), 'homeLastFull' => $this->history->coversLastYear(),
             'workdays' => $me->getWorkdays(), 'homeofficeDays' => $me->getHomeofficeDays(), 'color' => $me->getColor(),
             'workStart' => \App\Calendar\Booking::hm($me->getWorkStart()), 'workEnd' => \App\Calendar\Booking::hm($me->getWorkEnd()),
             'private' => $this->em->getRepository(Event::class)->count(['owner' => $me, 'private' => true]),
@@ -416,9 +418,6 @@ final class CalendarController extends ApiBase
         if (\array_key_exists('vacationDays', $b)) {
             $v = $b['vacationDays'];
             $me->setVacationDays(null === $v || '' === $v ? null : max(0, min(100, (int) $v)));
-        }
-        if (\array_key_exists('carryOver', $b)) {
-            $me->setCarryOver(max(0.0, min(100.0, (float) str_replace(',', '.', (string) $b['carryOver']))));
         }
         if (isset($b['workdays']) || isset($b['homeofficeDays'])) {
             $this->history->fixPast();
@@ -457,16 +456,8 @@ final class CalendarController extends ApiBase
                 $t->addLog('plan', $me, $ev->getStartsAt()->format($ev->isAllDay() ? 'Y-m-d' : 'Y-m-d\TH:i'));
             }
             $ev->setTask($t);
-        } elseif ($new && null === $ev->getTask()) {
-            $t = new Task($me, $me, $ev->getTitle());
-            $rhythm = ['daily' => 'daily', 'weekly' => 'weekly', 'biweekly' => 'weekly', 'monthly' => 'monthly'][$ev->getRepeat()] ?? '';
-            $start = $ev->getStartsAt();
-            $t->setSchedule('' !== $rhythm ? 'routine' : 'due', $ev->getEndsAt()->setTime(0, 0), $rhythm, match ($rhythm) { 'weekly' => (int) $start->format('N') - 1, 'monthly' => (int) $start->format('j'), default => null });
-            $t->setItems(array_map(static fn ($x) => \is_array($x) ? ['t' => (string) ($x['t'] ?? ''), 'done' => (bool) ($x['done'] ?? false)] : ['t' => (string) $x], \is_array($b['tasks'] ?? null) ? $b['tasks'] : []), true);
-            $this->em->persist($t);
-            $ev->setTask($t);
-            $ev->setTasks([]);
         }
+        // Ohne gewählte Aufgabe bleibt der Block leer: Aufgaben entstehen nur unter „Aufgaben“
         $t = $ev->getTask();
         if (null === $t) {
             return null;

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Calendar\GuestInvites;
-use App\Entity\BookingLink;
 use App\Entity\EventGuest;
 use App\Entity\WorkspaceSettings;
 use Doctrine\ORM\EntityManagerInterface;
@@ -29,14 +28,14 @@ final class GuestController extends AbstractController
         $ev = $g?->getEvent();
         $ws = $this->em->find(WorkspaceSettings::class, 1)?->getName() ?? 'Workspace';
         if (null === $g || null === $ev || null !== $ev->getCancelledAt()) {
-            $booking = null !== $ev && null !== $this->em->getRepository(BookingLink::class)->findOneBy(['event' => $ev]);
+            $booking = null !== $ev && $ev->isBooked();
 
             return $this->render('guest/answer.html.twig', ['gone' => true, 'booking' => $booking, 'ws' => $ws], new Response('', 410));
         }
         $saved = false;
         if ($r->isMethod('POST') && $this->isCsrfTokenValid('guest'.$token, (string) $r->request->get('_token'))) {
             $g->respond((string) $r->request->get('status'));
-            $booked = null !== $this->em->getRepository(BookingLink::class)->findOneBy(['event' => $ev]);
+            $booked = $ev->isBooked();
             if ($booked && 'no' === $g->getStatus()) {
                 // Über einen Terminlink gebucht: Absage nimmt den Termin aus dem Kalender
                 $ev->cancel();
@@ -50,7 +49,7 @@ final class GuestController extends AbstractController
         return $this->render('guest/answer.html.twig', [
             'gone' => false, 'ws' => $ws, 'token' => $token, 'saved' => $saved, 'pick' => \in_array($pick, ['yes', 'maybe', 'no'], true) ? $pick : '',
             'title' => $ev->getTitle(), 'when' => $this->invites->when($ev), 'location' => $ev->getLocation(),
-            'booking' => null !== $this->em->getRepository(BookingLink::class)->findOneBy(['event' => $ev]),
+            'booking' => $ev->isBooked(),
             'host' => $ev->getOwner()->getName(), 'status' => $g->getStatus(), 'name' => $g->getName() ?: $g->getEmail(),
         ]);
     }

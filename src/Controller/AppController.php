@@ -16,7 +16,7 @@ final class AppController extends AbstractController
 {
     #[Route('/', name: 'app_home')]
     #[Route('/{path}', name: 'app_spa', requirements: ['path' => '(mail|kalender|aufgaben|kontakte|notizen|einstellungen)(/.*)?'], priority: -10)]
-    public function index(EntityManagerInterface $em): Response
+    public function index(EntityManagerInterface $em, \App\Service\Team $team): Response
     {
         /** @var Member $me */
         $me = $this->getUser();
@@ -25,7 +25,7 @@ final class AppController extends AbstractController
         return $this->render('app.html.twig', [
             'boot' => [
                 'workspace' => $ws?->getName() ?? 'Workspace',
-                'single' => (bool) $ws?->isSingle(),
+                'single' => $team->isSingle(),
                 'me' => ['id' => $me->getId(), 'name' => $me->getName(), 'first' => $me->getFirstName(), 'login' => $me->getLogin(), 'color' => $me->getColor(), 'avatar' => $me->getAvatar(), 'role' => $me->getRole(), 'tourSeen' => $me->isTourSeen()],
             ],
         ]);

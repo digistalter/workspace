@@ -1,0 +1,14 @@
+{% extends 'auth/base.html.twig' %}
+{% block title %}Zu viele Geräte{% endblock %}
+{% block card %}
+  <h2>Zu viele Geräte</h2>
+  <p class="alead">Du bist schon auf {{ max }} Geräten angemeldet. Melde eins davon ab, um hier weiterzumachen.</p>
+  <form method="post" class="devlist">
+    <input type="hidden" name="_token" value="{{ csrf_token('devices') }}">
+    {% for d in devices %}
+      <div class="devrow"><div><b>{{ d.label }}</b><span>Zuletzt aktiv am {{ d.lastSeen|date('d.m.Y') }} um {{ d.lastSeen|date('H:i') }} Uhr</span></div>
+        <button class="btn" type="submit" name="device" value="{{ d.key }}">Abmelden</button></div>
+    {% endfor %}
+  </form>
+  <a class="btn wide" href="{{ path('app_logout') }}">Abbrechen</a>
+{% endblock %}

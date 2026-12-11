@@ -3,9 +3,9 @@ import { api, state, toast } from '../api'
 import { addDays, cal, parse, startOfWeek, WD, ymd, local } from './store'
 
 // ---------- Aufgaben: was, wer, bis wann. Wann daran gearbeitet wird, steht in Arbeitsblöcken im Kalender. ----------
-export interface TaskItem { t: string; who: number | null; done: boolean; planned?: boolean }
+export interface TaskItem { t: string; who: number | null; done: boolean; min?: number | null; planned?: boolean }
 export interface Task {
-  id: number; title: string; note: string; mode: 'due' | 'open' | 'routine'; due: string | null
+  id: number; title: string; note: string; mode: 'due' | 'open' | 'routine'; due: string | null; spent: number | null
   rhythm: '' | 'daily' | 'weekly' | 'monthly'; rday: number | null; owner: number; assignee: number
   items: TaskItem[]; done: boolean; doneAt: string | null; planned: boolean; next: string | null
   late: boolean; stale: number | null; unseen: TaskNews | null; canEdit: boolean; canSchedule: boolean; canDelete: boolean

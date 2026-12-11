@@ -545,3 +545,7 @@ mark { background: var(--accent-soft); color: inherit; border-radius: 3px; paddi
   .rhead { padding: 16px 14px 4px; }
   .agenda { overflow: auto; padding: 6px 0 12px; background: var(--paper); }
 }
+
+/* Keine kursiven Texte in der Oberfläche. Nur was man selbst formatiert (Notizen, Mail-Entwurf) bleibt kursiv. */
+i, em, cite, var, dfn, address { font-style: normal; }
+.nedc em, .nedc i, .editor em, .editor i, .etool i { font-style: italic; }

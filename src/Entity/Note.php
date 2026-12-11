@@ -64,6 +64,7 @@ class Note
 
     public function getId(): ?int { return $this->id; }
     public function getOwner(): Member { return $this->owner; }
+    public function setOwner(Member $m): void { $this->owner = $m; }
     public function getTitle(): string { return $this->title; }
     public function getBody(): string { return $this->body; }
     public function isSharedAll(): bool { return $this->sharedAll; }

@@ -116,7 +116,7 @@ final class CalendarTest extends WorkspaceTestCase
     {
         $anna = $this->member('anna', Member::ROLE_ADMIN);
         $this->client->loginUser($anna);
-        $this->api('PUT', '/api/settings/calendar', ['vacationDays' => 30, 'carryOver' => '3']);
+        $this->api('PUT', '/api/settings/calendar', ['vacationDays' => 30]);
         $c = $this->api('GET', '/api/vacation/count?from=2026-12-21&to=2027-01-08');
         self::assertSame([2026 => 8, 2027 => 5], array_map('intval', $c['perYear']));
         $id = $this->api('POST', '/api/events', ['kind' => 'vac', 'start' => '2026-12-21', 'end' => '2027-01-08', 'allDay' => true])['id'];
@@ -125,7 +125,9 @@ final class CalendarTest extends WorkspaceTestCase
         $r = $this->api('GET', '/api/calendar?from=2026-12-21&to=2027-01-04');
         $v = array_values(array_filter($r['events'], static fn ($e) => $e['id'] === $id))[0];
         self::assertEquals([2026 => 8, 2027 => 5], $v['vacationDays']);
-        self::assertSame(33.0, (float) $r['vacation']['total']);
+        self::assertSame(30.0, (float) $r['vacation']['total'], 'Kein Resturlaub aus dem Vorjahr');
+        $s = $this->api('GET', '/api/settings/calendar');
+        self::assertSame([8.0, 0.0], [(float) $s['vacYear'], (float) $s['vacLast']]);
     }
 
     public function testHomeofficeBar(): void

@@ -16,18 +16,6 @@ body > .auth { min-height: 100vh; }
 .acard form > h2 + .field, .acard form > h2 + .err, .acard form > h2 + .alist { margin-top: 20px; }
 .acard .cmd code { overflow-wrap: anywhere; }
 /* Installation: Single oder Team */
-.mchoice { display: grid; gap: 12px; margin-bottom: 24px; }
-.mchoice label { display: flex; align-items: flex-start; gap: 14px; padding: 16px; border: 1.5px solid var(--line); border-radius: var(--r-lg); background: var(--paper); cursor: pointer; transition: border-color .12s, box-shadow .12s; }
-.mchoice input { position: absolute; opacity: 0; pointer-events: none; }
-.mchoice .mci { width: 44px; height: 44px; border-radius: 12px; background: var(--fill); color: var(--ink-2); display: grid; place-items: center; flex: none; }
-.mchoice .mci svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.mchoice .w { flex: 1; min-width: 0; } .mchoice b { display: block; font-size: 15.5px; margin-bottom: 3px; } .mchoice small { display: block; color: var(--muted); font-size: 13.5px; line-height: 1.45; }
-.mchoice .rd { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--line); flex: none; margin-top: 2px; display: grid; place-items: center; }
-.mchoice label:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
-.mchoice label:has(input:checked) .mci { background: color-mix(in srgb, var(--accent) 12%, var(--paper)); color: var(--accent); }
-.mchoice label:has(input:checked) .rd { border-color: var(--accent); } .mchoice label:has(input:checked) .rd::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
-.mchoice label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-form:has(.mchoice):not(:has(.mchoice input:checked)) .aactions .sug { opacity: .45; pointer-events: none; box-shadow: none; }
 
 /* In der echten Oberfläche liegen Dialoge und Hinweise über dem ganzen Fenster */
 .scrim { position: fixed; }
@@ -254,7 +242,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width
 .phead { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
 .page .phead h2 { flex: 1; margin: 0; }
 .phead .vseg button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-.vcount { font-size: 11.5px; font-weight: 600; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--fill-2); color: var(--muted); line-height: 18px; }
+.vcount { display: inline-block; vertical-align: 1px; margin-left: 6px; font-size: 11.5px; font-weight: 600; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--fill-2); color: var(--muted); line-height: 18px; text-align: center; font-style: normal; }
+.phead .vseg button .vcount { margin-left: 0; }
 .vseg button.on .vcount { background: var(--accent-soft); color: var(--accent-ink); }
 .gtp { display: flex; align-items: center; gap: 8px; }
 .gtp .avatar.sm { width: 20px; height: 20px; font-size: 10.5px; }
@@ -661,6 +650,16 @@ a.prow.go { text-decoration: none; color: inherit; }
 .bkdays a:hover { background: var(--fill); }
 .bkdays a.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); } .bkdays a.on b { color: var(--accent); }
 .bkdays span { opacity: .4; }
+.bkplace { margin: -10px 0 22px; font-size: 14px; color: var(--ink-2); line-height: 1.45; } .bkplace b { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 2px; }
+.bkkinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; gap: 8px; }
+.bkkinds label { position: relative; }
+.bkkinds input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.bkkinds span { display: block; height: 40px; line-height: 38px; border: 1px solid var(--line); border-radius: var(--r-md); text-align: center; font-size: 14px; font-weight: 600; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 6px; }
+.bkkinds input:checked + span { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.bkkinds input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bkphone em { display: none; font-style: normal; }
+form:has(.bkkinds input[value=phone]:checked) .bkphone em, form:has(input[type=hidden][name=kind][value=phone]) .bkphone em { display: inline; }
+form:has(.bkkinds input[value=phone]:checked) .bkphone input::placeholder { color: transparent; }
 .bkslots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .bkslots a { display: block; height: 40px; line-height: 38px; border: 1px solid var(--line); border-radius: var(--r-md); text-align: center; font-weight: 600; font-size: 14px; color: var(--ink); background: var(--paper); text-decoration: none; font-variant-numeric: tabular-nums; }
 .bkslots a:hover { border-color: var(--accent); color: var(--accent); }
@@ -760,7 +759,7 @@ a.prow.go { text-decoration: none; color: inherit; }
 .tsin { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 14.5px; color: var(--ink); padding: 6px 0; }
 .tstep.done .tsin { color: var(--muted); text-decoration: line-through; }
 .swhen { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--accent-ink); white-space: nowrap; } .swhen .ic svg { width: 13px; height: 13px; }
-.twho2 { width: 28px; height: 28px; border: 0; background: none; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: var(--muted); padding: 0; }
+.twho2 { grid-template-columns: none; width: 28px; height: 28px; border: 0; background: none; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: var(--muted); padding: 0; }
 .twho2:not(.set) { opacity: 0; } .tstep:hover .twho2, .twho2:focus-visible { opacity: 1; }
 .twho2 .ic svg { width: 15px; height: 15px; }
 .tsx { width: 28px; height: 28px; border: 0; background: none; border-radius: 8px; display: grid; place-items: center; cursor: pointer; color: var(--muted); opacity: 0; padding: 0; flex: none; }
@@ -843,15 +842,6 @@ a.prow.go { text-decoration: none; color: inherit; }
 .spm2 { display: none; }
 @media (max-width: 760px) { .spi .spm, .spi .spk, .spf, .spinp kbd { display: none; } .spm2 { display: inline; } }
 
-/* Single: Karte mit dem Umstieg auf Team */
-.teamup .tup { border-top: 1px solid var(--line-soft); padding: 14px 0 16px; }
-.teamup .tup p { margin: 0 0 10px; font-size: 13.5px; color: var(--ink-2); line-height: 1.5; }
-.teamup .tup ul { list-style: none; margin: 0 0 12px; padding: 0; }
-.teamup .tup li { display: flex; gap: 10px; align-items: center; font-size: 13.5px; padding: 4px 0; color: var(--ink-2); }
-.teamup .tup li .ic { color: var(--ok); flex: none; }
-.teamup .tup .tone { display: flex; width: 100%; justify-content: center; height: 40px; margin-top: 4px; }
-.teamup .tup .tbtns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 4px; }
-.teamup .tup .tbtns .btn { width: 100%; justify-content: center; height: 40px; }
 
 /* Single: Tagesmarke Homeoffice statt Köpfen */
 .wr.dm { gap: 4px; align-items: center; }
@@ -865,3 +855,29 @@ a.prow.go { text-decoration: none; color: inherit; }
 .dmark.lab { height: 22px; padding: 0 9px; border-radius: 11px; font-size: 12px; }
 .dmark.lab .ic svg { width: 13px; height: 13px; }
 .dmark:not([disabled]):hover { filter: brightness(.97); }
+
+/* Zu viele Geräte: Liste mit Abmelden */
+.devlist { display: flex; flex-direction: column; margin: 0 0 16px; border: 1px solid var(--line); border-radius: var(--r-md); }
+.devrow { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+.devrow + .devrow { border-top: 1px solid var(--line-soft); }
+.devrow > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.devrow b { font-weight: 600; font-size: 14px; }
+.devrow span { font-size: 12.5px; color: var(--muted); }
+.devrow .btn { flex: none; }
+a.btn.wide { display: flex; justify-content: center; }
+
+/* Aufgaben: Aufwand */
+.pv.pmin { cursor: text; }
+.pv.pmin input { flex: 1; min-width: 0; border: 0; background: none; padding: 0; font: inherit; color: inherit; font-variant-numeric: tabular-nums; outline: none; }
+.pv.pmin input::placeholder { color: var(--muted); }
+.pv.pmin span, .pv .pvs { margin-left: auto; font-size: 12px; color: var(--muted); }
+.pv.pmin:focus-within { border-color: var(--accent); }
+.pv .ic svg { width: 15px; height: 15px; color: var(--muted); }
+.tmin { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px; border: 0; border-radius: 13px; background: var(--fill); color: var(--ink-2); font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
+.tmin .ic svg { width: 13px; height: 13px; color: var(--muted); }
+button.tmin:not(.set) { width: 28px; padding: 0; justify-content: center; background: none; opacity: 0; } .tstep:hover button.tmin:not(.set), button.tmin:focus-visible { opacity: 1; }
+button.tmin:disabled { cursor: default; }
+.tmin.on { background: var(--paper); box-shadow: inset 0 0 0 1px var(--accent); cursor: text; }
+.tmin.on input { width: 40px; border: 0; background: none; padding: 0; font: inherit; color: inherit; outline: none; }
+.tstep:has(textarea.tsin) > .tmin { margin-top: 8px; }
+@media (max-width: 760px) { button.tmin:not(.set) { opacity: 1; } }

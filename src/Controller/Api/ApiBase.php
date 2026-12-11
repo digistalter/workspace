@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace App\Controller\Api;
 
 use App\Entity\Member;
-use App\Entity\WorkspaceSettings;
-use Doctrine\ORM\EntityManagerInterface;
+use App\Service\Team;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -15,7 +14,7 @@ abstract class ApiBase extends AbstractController
 {
     public static function getSubscribedServices(): array
     {
-        return parent::getSubscribedServices() + [EntityManagerInterface::class => EntityManagerInterface::class];
+        return parent::getSubscribedServices() + [Team::class => Team::class];
     }
 
     protected function me(): Member
@@ -28,17 +27,13 @@ abstract class ApiBase extends AbstractController
         return $u;
     }
 
-    protected function workspaceSettings(): WorkspaceSettings
-    {
-        /** @var EntityManagerInterface $em */
-        $em = $this->container->get(EntityManagerInterface::class);
-
-        return $em->find(WorkspaceSettings::class, 1) ?? new WorkspaceSettings();
-    }
-
+    /** Single, solange es nur eine Person gibt (Mitglieder und offene Einladungen) */
     protected function isSingle(): bool
     {
-        return $this->workspaceSettings()->isSingle();
+        /** @var Team $team */
+        $team = $this->container->get(Team::class);
+
+        return $team->isSingle();
     }
 
     /** Team-Funktionen gibt es bei Single nicht */

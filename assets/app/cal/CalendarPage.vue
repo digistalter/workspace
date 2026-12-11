@@ -9,7 +9,7 @@ import Swatches from '../components/Swatches.vue'
 import { spot } from '../search'
 import AgendaView from './AgendaView.vue'
 import BookingDialogs from './BookingDialogs.vue'
-import { bk, kindOf, leftText, loadLinks, newLink, startText } from './bookings'
+import { bk, linkIcon, loadLinks, newLink, startText, upcomingText } from './bookings'
 import EventDialog from './EventDialog.vue'
 import EventPopover from './EventPopover.vue'
 import MonthView from './MonthView.vue'
@@ -122,7 +122,7 @@ onMounted(async () => { try { const r = await api<{ refreshed: number }>('POST',
           <b v-for="d in miniCells" :key="ymd(d)" :class="{ o: d.getMonth() !== miniMonth.getMonth(), today: ymd(d) === ymd(new Date()), wk: inWeek(d) && ymd(d) !== ymd(new Date()) }" @click="cal.anchor = d">{{ d.getDate() }}</b>
         </div>
       </div>
-      <div v-if="v" class="vac" :title="v.total != null && v.carry ? `${v.perYear} Tage für ${v.year} und ${dez(v.carry)} Resturlaub aus ${v.year - 1}` : undefined">
+      <div v-if="v" class="vac">
         <div class="ring" :style="{ '--p': v.total ? Math.round((leftDays! / v.total) * 100) + '%' : '100%' }"><b>{{ dez(v.total != null ? leftDays! : v.used) }}</b></div>
         <div class="w"><b>Urlaub {{ v.year }}</b><small>{{ v.total != null ? `von ${dez(v.total)} Tagen übrig` : 'Tage eingetragen' }}</small><span v-if="nextLabel" class="tag" title="Nächster Urlaub"><Icon name="sun" /> ab {{ nextLabel }}</span></div>
       </div>
@@ -142,8 +142,8 @@ onMounted(async () => { try { const r = await api<{ refreshed: number }>('POST',
         <Icon v-if="x.error" name="spam" class="suberr" /><IconButton icon="dots" title="Abo bearbeiten" class="sm submore" @click.stop="openSub(x)" />
       </div>
       <div class="sh"><span style="flex:1">Terminlinks</span><span class="tbwrap"><IconButton icon="plus" title="Terminlink erstellen" class="sm" @click="newLink()" /></span></div>
-      <div v-for="l in bk.open" :key="l.id" class="crow bkrow" @click="bk.show = l"><Icon :name="kindOf(l.kind).icon" /><span class="n">{{ l.title || 'Termin' }}<small>{{ leftText(l) }}</small></span></div>
-      <div v-for="l in bk.booked" :key="l.id" class="crow bkrow" @click="openBooked(l.start)"><Icon name="check" /><span class="n">{{ l.title || 'Termin' }}<small>{{ l.guest }} · {{ startText(l) }}</small></span></div>
+      <div v-for="l in bk.links" :key="l.id" class="crow bkrow" @click="bk.show = l"><Icon :name="linkIcon(l)" /><span class="n">{{ l.title || 'Termin' }}<small>{{ upcomingText(l) }}</small></span></div>
+      <div v-for="b in bk.booked" :key="b.id" class="crow bkrow" @click="openBooked(b.start)"><Icon name="check" /><span class="n">{{ b.guest }}<small>{{ startText(b) }}</small></span></div>
     </div>
     <AgendaView v-if="narrow" />
     <WeekView v-else-if="cal.view === 'week'" />

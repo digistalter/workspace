@@ -2,15 +2,18 @@
 import { reactive } from 'vue'
 import { api } from '../api'
 
+export type Kind = 'video' | 'phone' | 'place'
 export interface BookingLink {
-  id: number; title: string; kind: 'video' | 'phone' | 'place'; location: string; days: number; duration: number
-  bufferBefore: number; bufferAfter: number; lead: number; url: string; expires: string; guest: string; eventId: number | null; start: string | null
+  id: number; title: string; kinds: Kind[]; videoUrl: string; address: string; days: number; duration: number
+  bufferBefore: number; bufferAfter: number; lead: number; maxPerDay: number; url: string; upcoming: number
 }
-export interface BookingForm { title: string; kind: 'video' | 'phone' | 'place'; location: string; days: number; duration: number; bufferBefore: number; bufferAfter: number; lead: number; busy: boolean; error: string }
+/** Ein gebuchter Termin über einen Terminlink */
+export interface Booked { id: number; linkId: number; title: string; kinds: Kind[]; guest: string; start: string }
+export interface BookingForm { title: string; kinds: Kind[]; videoUrl: string; address: string; days: number; duration: number; bufferBefore: number; bufferAfter: number; lead: number; maxPerDay: number; busy: boolean; error: string }
 
 export const bk = reactive({
-  open: [] as BookingLink[],
-  booked: [] as BookingLink[],
+  links: [] as BookingLink[],
+  booked: [] as Booked[],
   mailbox: true,
   hours: '',
   list: false,
@@ -24,25 +27,23 @@ export const KINDS = [
   { k: 'place', name: 'Vor Ort', icon: 'pin', label: 'Vor Ort' },
 ] as const
 export const kindOf = (k: string) => KINDS.find((x) => x.k === k) ?? KINDS[0]
+/** Symbol eines Links: die Art, bei mehreren Arten das Link-Symbol */
+export const linkIcon = (l: { kinds: Kind[] }) => (l.kinds.length === 1 ? kindOf(l.kinds[0]).icon : 'link')
+export const kindsText = (l: { kinds: Kind[] }) => l.kinds.map((k) => kindOf(k).name).join(', ')
 
 export async function loadLinks() {
-  const r = await api<{ open: BookingLink[]; booked: BookingLink[]; mailbox: boolean }>('GET', '/api/booking-links')
-  bk.open = r.open; bk.booked = r.booked; bk.mailbox = r.mailbox
+  const r = await api<{ links: BookingLink[]; booked: Booked[]; mailbox: boolean }>('GET', '/api/booking-links')
+  bk.links = r.links; bk.booked = r.booked; bk.mailbox = r.mailbox
 }
 
 export async function newLink() {
-  bk.edit = { title: '', kind: 'video', location: '', days: 14, duration: 30, bufferBefore: 0, bufferAfter: 0, lead: 1440, busy: false, error: '' }
+  bk.edit = { title: '', kinds: ['video'], videoUrl: '', address: '', days: 14, duration: 30, bufferBefore: 0, bufferAfter: 0, lead: 1440, maxPerDay: 0, busy: false, error: '' }
   try { const s = await api<{ workStart: string; workEnd: string }>('GET', '/api/settings/calendar'); bk.hours = `${s.workStart}–${s.workEnd} Uhr` } catch { bk.hours = '' }
 }
 
-const MON = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember']
 const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa']
-export function untilText(l: BookingLink) { const d = new Date(l.expires + 'T12:00'); return `bis ${d.getDate()}. ${MON[d.getMonth()]}` }
-export function leftText(l: BookingLink) {
-  const n = Math.round((new Date(l.expires + 'T12:00').getTime() - new Date(new Date().toDateString() + ' 12:00').getTime()) / 86400000)
-  return n <= 0 ? 'Nur noch heute' : n === 1 ? 'Noch bis morgen' : `Noch ${n} Tage`
-}
-export function startText(l: BookingLink) {
+export const upcomingText = (l: BookingLink) => (l.upcoming ? `${l.upcoming} gebucht` : 'Noch nicht gebucht')
+export function startText(l: { start: string | null }) {
   if (!l.start) return ''
   const d = new Date(l.start)
   return `${WD[d.getDay()]}, ${d.getDate()}.${d.getMonth() + 1}., ${l.start.slice(11, 16)} Uhr`

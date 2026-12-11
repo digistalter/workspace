@@ -56,9 +56,13 @@ class Task
     #[ORM\Column(nullable: true)]
     private ?int $rday = null;
 
-    /** @var list<array{t: string, who: int|null, done: bool}> Unteraufgaben */
+    /** @var list<array{t: string, who: int|null, done: bool, min?: int|null}> Unteraufgaben, je mit gearbeiteter Zeit in Minuten */
     #[ORM\Column(type: Types::JSON)]
     private array $items = [];
+
+    /** Gearbeitete Zeit in Minuten, solange es keine Unteraufgaben gibt */
+    #[ORM\Column(nullable: true)]
+    private ?int $spent = null;
 
     /** Erledigt (nur ohne Unteraufgaben; mit Unteraufgaben zählen deren Häkchen) */
     #[ORM\Column(options: ['default' => false])]
@@ -215,28 +219,60 @@ class Task
     /** @return list<array{t: string, who: int|null, done: bool}> */
     public function getItems(): array { return $this->items; }
 
+    /** Minuten aus einer Eingabe: leer = keine Angabe, sonst 0 bis 100 Stunden */
+    public static function minutes(mixed $v): ?int
+    {
+        return null === $v || '' === $v ? null : max(0, min(6000, (int) $v));
+    }
+
+    /** Eigene Angabe (nur ohne Unteraufgaben) */
+    public function getSpent(): ?int { return $this->spent; }
+    public function setSpent(mixed $m): void { $this->spent = self::minutes($m); }
+
+    /** Gearbeitete Zeit insgesamt: ohne Unteraufgaben die eigene Angabe, sonst die Summe der Unteraufgaben */
+    public function spentTotal(): ?int
+    {
+        if ([] === $this->items) {
+            return $this->spent;
+        }
+        $mins = array_filter(array_column($this->items, 'min'), static fn ($m) => null !== $m);
+
+        return [] === $mins ? null : (int) array_sum($mins);
+    }
+
     /**
      * Unteraufgaben setzen. Häkchen kommen aus dem bisherigen Stand (nach Text), damit gleichzeitiges Abhaken
      * durch andere beim Speichern nicht verloren geht; nur mit $withState aus den übergebenen Daten.
      *
-     * @param list<array{t?: mixed, who?: mixed, done?: mixed}> $items
+     * Gearbeitete Zeit (min) kommt aus den übergebenen Daten, sonst bleibt die bisherige (nach Text).
+     *
+     * @param list<array{t?: mixed, who?: mixed, done?: mixed, min?: mixed}> $items
      */
     public function setItems(array $items, bool $withState = false): void
     {
         $old = $this->items;
         $was = [];
+        $wasMin = [];
         foreach ($old as $o) {
             $was[$o['t']][] = $o['done'];
+            $wasMin[$o['t']][] = $o['min'] ?? null;
         }
-        $this->items = array_values(array_filter(array_map(static function ($x) use (&$was, $withState) {
+        $this->items = array_values(array_filter(array_map(static function ($x) use (&$was, &$wasMin, $withState) {
             $t = mb_substr(trim((string) ($x['t'] ?? '')), 0, 200);
+            $oldMin = isset($wasMin[$t]) && [] !== $wasMin[$t] ? array_shift($wasMin[$t]) : null;
 
             return [
                 't' => $t,
                 'who' => isset($x['who']) ? (int) $x['who'] : null,
                 'done' => $withState ? (bool) ($x['done'] ?? false) : (bool) (isset($was[$t]) && [] !== $was[$t] ? array_shift($was[$t]) : false),
+                'min' => \array_key_exists('min', $x) ? self::minutes($x['min']) : $oldMin,
             ];
         }, $items), static fn ($x) => '' !== $x['t']));
+        // Erste Unteraufgabe übernimmt den Aufwand, der bisher an der Aufgabe stand
+        if ([] === $old && [] !== $this->items && null !== $this->spent) {
+            $this->items[0]['min'] ??= $this->spent;
+            $this->spent = null;
+        }
         // Routine: Häkchen der Zeiträume folgen den Unteraufgaben (nach Text), damit Umsortieren nichts verschiebt
         if (null !== $this->periods && array_column($old, 't') !== array_column($this->items, 't')) {
             foreach ($this->periods as $k => $state) {

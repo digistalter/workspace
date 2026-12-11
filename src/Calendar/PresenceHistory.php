@@ -85,6 +85,21 @@ final class PresenceHistory
         return $n + ('home' === $place && !$free ? 1 : 0);
     }
 
+    /** Homeoffice-Tage im Vorjahr; vor Beginn der Geschichte nur, was nachgetragen wurde */
+    public function homeDaysLastYear(Member $me): int
+    {
+        $jan = new \DateTimeImmutable('first day of january this year');
+
+        return (int) $this->em->createQuery('SELECT COUNT(w.id) FROM '.Workplace::class.' w WHERE w.member = :m AND w.place = :p AND w.day >= :a AND w.day < :b')
+            ->setParameters(['m' => $me, 'p' => 'home', 'a' => $jan->modify('-1 year'), 'b' => $jan])->getSingleScalarResult();
+    }
+
+    /** Ob die Homeoffice-Geschichte das ganze Vorjahr umfasst */
+    public function coversLastYear(): bool
+    {
+        return ($this->settings()?->getPresenceSince() ?? new \DateTimeImmutable('today')) <= new \DateTimeImmutable('first day of january last year');
+    }
+
     /** @return array<string, true> „Person|Tag“ mit Urlaub */
     public function vacation(\DateTimeImmutable $from, \DateTimeImmutable $to): array
     {

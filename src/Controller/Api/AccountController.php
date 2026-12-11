@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
-use App\Entity\AuditEntry;
 use App\Entity\MemberSession;
+use App\Security\Devices;
 use App\Service\Agent;
 use App\Service\Audit;
 use App\Service\Codes;
@@ -26,25 +26,22 @@ final class AccountController extends ApiBase
     public function __construct(private readonly EntityManagerInterface $em, private readonly Connection $db, private readonly Audit $audit) {}
 
     #[Route('', methods: ['GET'])]
-    public function show(Request $req): JsonResponse
+    public function show(Request $req, Devices $devices): JsonResponse
     {
         $me = $this->me();
         $current = $req->hasSession() ? $req->getSession()->getId() : '';
         $sessions = array_map(static fn (MemberSession $s) => [
-            'id' => $s->getSessionId() === $current ? 'current' : substr(hash('sha256', $s->getSessionId()), 0, 16),
+            'id' => $s->getSessionId() === $current ? 'current' : Devices::key($s),
             'device' => Agent::label($s->getAgent()), 'mobile' => Agent::mobile($s->getAgent()),
             'current' => $s->getSessionId() === $current, 'remember' => $s->isRemember(),
             'lastSeen' => $s->getLastSeen()->format(DATE_ATOM), 'since' => $s->getCreatedAt()->format(DATE_ATOM),
-        ], $this->em->getRepository(MemberSession::class)->findBy(['member' => $me], ['lastSeen' => 'DESC']));
+        ], $devices->of($me, $current));
         usort($sessions, static fn ($a, $b) => $b['current'] <=> $a['current']);
-        $events = array_map(static fn (AuditEntry $e) => [
-            'event' => $e->getEvent(), 'detail' => $e->getDetail(), 'device' => Agent::label($e->getAgent()), 'at' => $e->getCreatedAt()->format(DATE_ATOM),
-        ], $this->em->getRepository(AuditEntry::class)->findBy(['member' => $me], ['createdAt' => 'DESC'], 8));
 
         return new JsonResponse([
             'login' => $me->getLogin(), 'name' => $me->getName(),
             'totp' => $this->me()->hasTotp(), 'backupCodes' => $me->countBackupCodes(),
-            'sessions' => $sessions, 'events' => $events,
+            'sessions' => $sessions, 'maxDevices' => MemberSession::MAX,
         ]);
     }
 
@@ -81,11 +78,11 @@ final class AccountController extends ApiBase
 
     /** Ein Gerät abmelden (Kennung aus der Liste). */
     #[Route('/sessions/{id}', methods: ['DELETE'], requirements: ['id' => '[a-f0-9]{16}'])]
-    public function logoutOne(string $id): JsonResponse
+    public function logoutOne(string $id, Devices $devices): JsonResponse
     {
         foreach ($this->em->getRepository(MemberSession::class)->findBy(['member' => $this->me()]) as $s) {
-            if (substr(hash('sha256', $s->getSessionId()), 0, 16) === $id) {
-                $this->endSession($s);
+            if (Devices::key($s) === $id) {
+                $devices->end($s);
             }
         }
         $this->em->flush();
@@ -95,16 +92,18 @@ final class AccountController extends ApiBase
 
     /** Alle anderen Geräte abmelden, auch „Angemeldet bleiben“. */
     #[Route('/sessions', methods: ['DELETE'])]
-    public function logoutOthers(Request $req): JsonResponse
+    public function logoutOthers(Request $req, Devices $devices): JsonResponse
     {
         $me = $this->me();
         $current = $req->getSession()->getId();
         foreach ($this->em->getRepository(MemberSession::class)->findBy(['member' => $me]) as $s) {
             if ($s->getSessionId() !== $current) {
-                $this->endSession($s);
+                $devices->end($s);
             }
         }
-        $this->db->executeStatement('DELETE FROM rememberme_token WHERE username = ?', [$me->getLogin()]);
+        // Übrige „Angemeldet bleiben“ enden auch, nur dieses Gerät bleibt angemeldet
+        $mine = Devices::series($req->cookies->get('REMEMBERME'));
+        $this->db->executeStatement('DELETE FROM rememberme_token WHERE username = ? AND series <> ?', [$me->getLogin(), $mine ?? '']);
         $this->em->flush();
         $this->audit->log($me, 'logout_everywhere');
 
@@ -164,11 +163,5 @@ final class AccountController extends ApiBase
         $this->em->flush();
 
         return new JsonResponse(['ok' => true]);
-    }
-
-    private function endSession(MemberSession $s): void
-    {
-        $this->db->executeStatement('DELETE FROM sessions WHERE sess_id = ?', [$s->getSessionId()]);
-        $this->em->remove($s);
     }
 }

@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Entity\Member;
+use App\Entity\MemberSession;
+use App\Security\Devices;
+use App\Service\Agent;
+use Doctrine\ORM\EntityManagerInterface;
 use App\Security\Passkey\PasskeyService;
 use Scheb\TwoFactorBundle\Security\Authentication\Token\TwoFactorTokenInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -45,6 +49,34 @@ final class SecurityController extends AbstractController
         }
 
         return new JsonResponse($passkeys->requestOptions($m, $r), json: true);
+    }
+
+    /** Auf zu vielen Geräten angemeldet: erst ein anderes abmelden, dann geht es hier weiter */
+    #[Route('/anmelden/geraete', name: 'devices_full', methods: ['GET', 'POST'])]
+    public function devicesFull(Request $req, Devices $devices, EntityManagerInterface $em): Response
+    {
+        $me = $this->getUser();
+        if (!$me instanceof Member) {
+            return $this->redirectToRoute('app_login');
+        }
+        $list = $devices->of($me);
+        if ($req->isMethod('POST') && $this->isCsrfTokenValid('devices', (string) $req->request->get('_token'))) {
+            foreach ($list as $s) {
+                if (Devices::key($s) === $req->request->get('device')) {
+                    $devices->end($s);
+                }
+            }
+            $em->flush();
+
+            return $this->redirectToRoute('app_home');
+        }
+        if (\count($list) < MemberSession::MAX) {
+            return $this->redirectToRoute('app_home');
+        }
+
+        return $this->render('auth/devices.html.twig', ['max' => MemberSession::MAX, 'devices' => array_map(static fn (MemberSession $s) => [
+            'key' => Devices::key($s), 'label' => Agent::label($s->getAgent()), 'lastSeen' => $s->getLastSeen(),
+        ], $list)]);
     }
 
     #[Route('/abmelden', name: 'app_logout')]

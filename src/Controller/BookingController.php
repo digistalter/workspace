@@ -55,7 +55,8 @@ final class BookingController extends AbstractController
         if ($r->isMethod('POST') && '' === $time) {
             $error = 'Diese Zeit ist inzwischen vergeben. Bitte wähle eine andere.';
         }
-        $form = ['name' => '', 'email' => '', 'phone' => '', 'message' => ''];
+        $kinds = $l->getKinds();
+        $form = ['first' => '', 'last' => '', 'email' => '', 'phone' => '', 'message' => '', 'kind' => 1 === \count($kinds) ? $kinds[0] : ''];
         if ($r->isMethod('POST') && '' !== $time) {
             foreach ($form as $k => $_) {
                 $form[$k] = trim((string) $r->request->get($k, ''));
@@ -66,12 +67,15 @@ final class BookingController extends AbstractController
                 $error = 'Das hat nicht geklappt.';
             } elseif (!$this->limiter->create((string) $r->getClientIp())->consume()->isAccepted()) {
                 $error = 'Zu viele Versuche. Bitte versuche es später noch einmal.';
-            } elseif ('' === $form['name'] || !filter_var($form['email'], FILTER_VALIDATE_EMAIL)) {
-                $error = 'Bitte gib deinen Namen und eine gültige E-Mail-Adresse an.';
-            } elseif ($l->isPhone() && !preg_match('/^\+?[\d\s\/()-]{6,}$/', $form['phone'])) {
+            } elseif (!$l->offers($form['kind'])) {
+                $error = 'Bitte wähle, wie der Termin stattfinden soll.';
+            } elseif ('' === $form['first'] || '' === $form['last'] || !filter_var($form['email'], FILTER_VALIDATE_EMAIL)) {
+                $error = 'Bitte gib Vorname, Nachname und eine gültige E-Mail-Adresse an.';
+            } elseif ('phone' === $form['kind'] && !preg_match('/^\+?[\d\s\/()-]{6,}$/', $form['phone'])) {
                 $error = 'Bitte gib eine Telefonnummer an, unter der du erreichbar bist.';
             } else {
-                $form['name'] = mb_substr($form['name'], 0, 120);
+                $form['first'] = mb_substr($form['first'], 0, 60);
+                $form['last'] = mb_substr($form['last'], 0, 60);
                 $res = $this->booking->book($l, $day, $time, $form, $r->getSchemeAndHttpHost());
                 if (\is_string($res)) {
                     $error = $res;
@@ -80,19 +84,19 @@ final class BookingController extends AbstractController
                         $time = '';
                     }
                 } else {
-                    $ev = $l->getEvent();
+                    [$ev, $mailed] = $res;
 
                     return $this->render('guest/booking.html.twig', $this->base($l) + [
-                        'gone' => false, 'done' => true, 'mailed' => $res, 'email' => $form['email'],
-                        'when' => null !== $ev ? $this->longDay($ev->getStartsAt()).', '.$ev->getStartsAt()->format('H:i').'–'.$ev->getEndsAt()->format('H:i').' Uhr' : '',
-                        'how' => Booking::howHtml($l, $form['phone']),
+                        'gone' => false, 'done' => true, 'mailed' => $mailed, 'email' => $form['email'],
+                        'when' => $this->longDay($ev->getStartsAt()).', '.$ev->getStartsAt()->format('H:i').'–'.$ev->getEndsAt()->format('H:i').' Uhr',
+                        'how' => Booking::howHtml($l, $form['kind'], $form['phone']),
                     ]);
                 }
             }
         }
         $days = [];
         $now = new \DateTimeImmutable('today');
-        for ($d = $now; $d < $l->getExpiresAt(); $d = $d->modify('+1 day')) {
+        for ($d = $now; $d < $l->until(); $d = $d->modify('+1 day')) {
             $k = $d->format('Y-m-d');
             if (!\in_array((int) $d->format('N') - 1, $l->getOwner()->getWorkdays(), true)) {
                 continue;
@@ -125,9 +129,7 @@ final class BookingController extends AbstractController
 
     private function link(string $token): ?BookingLink
     {
-        $l = $this->em->getRepository(BookingLink::class)->findOneBy(['token' => $token]);
-
-        return null !== $l && $l->isOpen() ? $l : null;
+        return $this->em->getRepository(BookingLink::class)->findOneBy(['token' => $token]);
     }
 
     /** @return array<string, mixed> */
@@ -136,8 +138,9 @@ final class BookingController extends AbstractController
         $m = $l->getOwner();
 
         return [
-            'token' => $l->getToken(), 'title' => '' !== $l->getTitle() ? $l->getTitle() : 'Termin', 'kind' => $l->getKind(),
-            'kindLabel' => self::KIND_LABELS[$l->getKind()] ?? '', 'duration' => $l->getDuration(), 'place' => $l->isPlace() ? $l->getLocation() : '',
+            'token' => $l->getToken(), 'title' => '' !== $l->getTitle() ? $l->getTitle() : 'Termin',
+            'kinds' => array_map(static fn (string $k) => ['k' => $k, 'label' => self::KIND_LABELS[$k]], $l->getKinds()),
+            'duration' => $l->getDuration(), 'place' => $l->offers('place') ? $l->getAddress() : '',
             'host' => $m->getName(), 'initial' => mb_strtoupper(mb_substr($m->getName(), 0, 1)), 'color' => $m->getColor(),
             'photo' => null !== $m->getAvatar() ? $m->getAvatar() : null,
         ];

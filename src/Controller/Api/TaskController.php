@@ -186,6 +186,10 @@ final class TaskController extends ApiBase
         if (isset($b['note'])) {
             $t->setNote(mb_substr((string) $b['note'], 0, 5000));
         }
+        // Aufwand trägt nur ein, wem die Aufgabe zugewiesen ist; mit Unteraufgaben steht er dort
+        if (\array_key_exists('spent', $b) && [] === $t->getItems() && $t->getAssignee() === $this->me()) {
+            $t->setSpent($b['spent']);
+        }
         if (isset($b['mode'])) {
             $due = isset($b['due']) ? \DateTimeImmutable::createFromFormat('!Y-m-d', (string) $b['due']) : false;
             if ('due' === $b['mode'] && false === $due) {
@@ -203,6 +207,10 @@ final class TaskController extends ApiBase
             foreach ($items as $i => $x) {
                 if (isset($x['who']) && !\in_array((int) $x['who'], $ids, true)) {
                     $items[$i]['who'] = null;
+                }
+                // Aufwand eines Schritts nur von der zuständigen Person, sonst bleibt der bisherige
+                if (($items[$i]['who'] ?? null) !== null ? (int) $items[$i]['who'] !== $this->me()->getId() : $t->getAssignee() !== $this->me()) {
+                    unset($items[$i]['min']);
                 }
             }
             $before = array_column($t->getItems(), 'who');

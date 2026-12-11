@@ -17,7 +17,7 @@ export interface CalEvent {
 export interface DueMark { id: number; title: string; date: string; done: boolean; late: boolean }
 export interface RoutineMark { id: number; title: string; date: string; rhythm: string; done: boolean; items: { t: string; who: number | null; done: boolean }[] }
 export interface Presence { people: { id: number; state: 'home' | 'off' }[]; canHome: boolean }
-export interface VacSummary { year: number; used: number; total: number | null; perYear: number | null; carry: number; next: string | null }
+export interface VacSummary { year: number; used: number; total: number | null; next: string | null }
 
 // ---------- Arten (Farbe = Art, auch bei anderen) ----------
 export const ARTEN = {

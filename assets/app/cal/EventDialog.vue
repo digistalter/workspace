@@ -159,7 +159,6 @@ async function save() {
   }
   if (f.kind === 'task') {
     if (taskId.value) { body.taskId = taskId.value; body.items = pickedItems.value; delete body.title }
-    else body.tasks = f.tasks
   }
   if (f.kind === 'vac') { body.halfStart = f.halfStart; body.halfEnd = f.halfEnd; if (override.value != null) body.vacationOverride = override.value }
   busy.value = true
@@ -207,7 +206,7 @@ watch(() => f.startTime, (v, o) => {
     </template>
 
     <template v-else>
-      <label v-if="f.kind === 'task'" class="field"><span>Aufgabe</span><select v-model="taskId" class="inp"><option :value="0">Neue Aufgabe</option><option v-for="t in myTasks" :key="t.id" :value="t.id">{{ t.title }}</option></select></label>
+      <label v-if="f.kind === 'task'" class="field"><span>Aufgabe</span><select v-model="taskId" class="inp"><option :value="0">Ohne Aufgabe</option><option v-for="t in myTasks" :key="t.id" :value="t.id">{{ t.title }}</option></select></label>
       <label v-if="f.kind !== 'task' || !taskId" class="field"><span>Titel</span><input v-model="f.title" class="inp" maxlength="200" autofocus></label>
       <label v-if="f.kind === 'event'" class="chk"><button type="button" class="sw" :class="{ on: f.allDay }" @click="f.allDay = !f.allDay"></button> Ganztägig</label>
       <div :class="f.allDay ? 'row2' : ''">

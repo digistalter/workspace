@@ -21,7 +21,8 @@ final class RoutineSubscriptionTest extends WorkspaceTestCase
         $anna = $this->member('anna', Member::ROLE_ADMIN);
         $this->client->loginUser($anna);
         $day = (new \DateTimeImmutable('monday next week'))->format('Y-m-d');
-        $id = $this->api('POST', '/api/events', ['kind' => 'task', 'title' => 'Wochenabschluss', 'start' => $day.'T15:00', 'end' => $day.'T17:00', 'tasks' => ['Rechnungen', 'Belege']])['id'];
+        $task = $this->api('POST', '/api/tasks', ['title' => 'Wochenabschluss', 'items' => [['t' => 'Rechnungen'], ['t' => 'Belege']]]);
+        $id = $this->api('POST', '/api/events', ['kind' => 'task', 'taskId' => $task['id'], 'start' => $day.'T15:00', 'end' => $day.'T17:00'])['id'];
         $r = $this->api('POST', '/api/routines', ['eventId' => $id]);
         self::assertSame(['Wochenabschluss', 120, ['Rechnungen', 'Belege']], [$r['name'], $r['minutes'], $r['tasks']]);
         $this->api('PATCH', '/api/routines/'.$r['id'], ['name' => 'Freitagsrunde', 'minutes' => 90, 'tasks' => ['A', '', 'B']]);

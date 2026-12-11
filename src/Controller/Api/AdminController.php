@@ -14,6 +14,7 @@ use App\Install\InstallState;
 use App\Service\Audit;
 use App\Service\Backup;
 use App\Service\Codes;
+use App\Service\Team;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -29,30 +30,21 @@ final class AdminController extends ApiBase
     #[Route('/workspace', methods: ['GET'])]
     public function workspace(): JsonResponse
     {
+        /** @var Team $team */
+        $team = $this->container->get(Team::class);
         $ws = $this->settings();
         $members = $this->em->getRepository(Member::class)->findBy([], ['id' => 'ASC']);
         $invites = array_values(array_filter($this->em->getRepository(Invitation::class)->findBy([], ['id' => 'ASC']), static fn (Invitation $i) => null === $i->getResetFor()));
 
         return new JsonResponse([
             'name' => $ws->getName(), 'accent' => $ws->getAccent(), 'accents' => \App\Service\Theme::PRESETS, 'themeCss' => \App\Service\Theme::css($ws->getAccent()), 'holidayState' => $ws->getHolidayState(), 'retentionYears' => $ws->getRetentionYears(),
-            'states' => WorkspaceSettings::STATES, 'colors' => Member::COLORS, 'maxPeople' => $ws->maxPeople(), 'single' => $ws->isSingle(),
+            'states' => WorkspaceSettings::STATES, 'colors' => Member::COLORS, 'maxPeople' => Member::MAX_PEOPLE, 'single' => $team->isSingle(),
+            // Bleibt nach dem Entfernen nur noch eine Person: was ist zu entscheiden?
+            'lastOther' => $team->shrinksToOne(), 'shrinkInvitation' => $team->shrinkQuestion(null),
+            'shrinkMembers' => (object) array_filter(array_combine(array_map(static fn (Member $m) => (string) $m->getId(), $members), array_map(static fn (Member $m) => $team->shrinkQuestion($m), $members))),
             'members' => array_map(fn (Member $m) => $this->memberJson($m) + ['signature' => $m->getSignature()], $members),
             'invitations' => array_map(static fn (Invitation $i) => ['id' => $i->getId(), 'name' => $i->getName(), 'first' => explode(' ', $i->getName())[0], 'signature' => $i->getSignature(), 'color' => $i->getColor(), 'expiresAt' => $i->getExpiresAt()->format(DATE_ATOM), 'expired' => $i->isExpired()], $invites),
         ]);
-    }
-
-    /** Aus Single wird Team. Daten bleiben, wie sie sind; zurück geht es nicht. */
-    #[Route('/team', methods: ['POST'])]
-    public function becomeTeam(): JsonResponse
-    {
-        $ws = $this->settings();
-        if ($ws->isSingle()) {
-            $ws->becomeTeam();
-            $this->em->flush();
-            $this->audit->log($this->me(), 'workspace_team', '');
-        }
-
-        return $this->workspace();
     }
 
     #[Route('/settings', methods: ['PUT'])]
@@ -90,9 +82,6 @@ final class AdminController extends ApiBase
     #[Route('/invitations', methods: ['POST'])]
     public function invite(Request $req): JsonResponse
     {
-        if (null !== ($stop = $this->teamOnly())) {
-            return $stop;
-        }
         $b = $this->body($req);
         $name = trim((string) ($b['name'] ?? ''));
         $color = \in_array($b['color'] ?? '', Member::COLORS, true) ? (string) $b['color'] : Member::COLORS[1];
@@ -101,7 +90,7 @@ final class AdminController extends ApiBase
             return $this->fail('Bitte gib einen Namen ein.');
         }
         $used = $this->em->getRepository(Member::class)->count([]) + \count(array_filter($this->em->getRepository(Invitation::class)->findAll(), static fn (Invitation $i) => null === $i->getResetFor() && !$i->isExpired()));
-        if ($used >= $this->settings()->maxPeople()) {
+        if ($used >= Member::MAX_PEOPLE) {
             return $this->fail('Der Workspace ist voll.');
         }
         $token = Codes::token();
@@ -117,9 +106,6 @@ final class AdminController extends ApiBase
     #[Route('/invitations/{id}', methods: ['PATCH'], requirements: ['id' => '\d+'])]
     public function updateInvitation(int $id, Request $req): JsonResponse
     {
-        if (null !== ($stop = $this->teamOnly())) {
-            return $stop;
-        }
         $inv = $this->em->find(Invitation::class, $id) ?? throw $this->createNotFoundException();
         $b = $this->body($req);
         if (isset($b['signature'])) {
@@ -131,9 +117,14 @@ final class AdminController extends ApiBase
     }
 
     #[Route('/invitations/{id}', methods: ['DELETE'], requirements: ['id' => '\d+'])]
-    public function uninvite(int $id): JsonResponse
+    public function uninvite(int $id, Request $req, Team $team): JsonResponse
     {
         $inv = $this->em->find(Invitation::class, $id);
+        if ($inv && null === $inv->getResetFor()) {
+            if (null !== ($ask = $this->askShrink($team, null, $req))) {
+                return $ask;
+            }
+        }
         if ($inv) {
             $this->em->remove($inv);
             $this->em->flush();
@@ -192,7 +183,7 @@ final class AdminController extends ApiBase
     }
 
     #[Route('/members/{id}', methods: ['DELETE'], requirements: ['id' => '\d+'])]
-    public function remove(int $id, Request $req, \App\Service\Avatars $avatars, \App\Notes\NoteContent $notes): JsonResponse
+    public function remove(int $id, Request $req, Team $team, \App\Service\Avatars $avatars, \App\Notes\NoteContent $notes): JsonResponse
     {
         $m = $this->em->find(Member::class, $id) ?? throw $this->createNotFoundException();
         if ($m->isAdmin() && $this->adminCount() <= 1) {
@@ -200,6 +191,9 @@ final class AdminController extends ApiBase
         }
         if ($m === $this->me()) {
             return $this->fail('Du kannst dich nicht selbst entfernen.');
+        }
+        if (null !== ($ask = $this->askShrink($team, $m, $req))) {
+            return $ask;
         }
         // Gemeinsame Termine (mit Eingeladenen, noch nicht vorbei) übernimmt die gewählte Person
         $heir = $this->em->find(Member::class, $req->query->getInt('takeover'));
@@ -276,6 +270,25 @@ final class AdminController extends ApiBase
             'cronUrl' => $req->getSchemeAndHttpHost().'/cron/'.$state->cronSecret(),
             'version' => $kernel instanceof \App\Kernel ? $kernel->version() : '',
         ]);
+    }
+
+    /**
+     * Bleibt nach dem Entfernen nur noch eine Person, wird der Workspace Single.
+     * Gibt es Geteiltes, muss vorher feststehen, ob es übernommen oder gelöscht wird.
+     */
+    private function askShrink(Team $team, ?Member $gone, Request $req): ?JsonResponse
+    {
+        if (!$team->shrinksToOne()) {
+            return null;
+        }
+        $choice = (string) $req->query->get('shared', '');
+        $question = $team->shrinkQuestion($gone);
+        if (null !== $question && !\in_array($choice, [Team::KEEP, Team::DELETE], true)) {
+            return new JsonResponse(['error' => 'Was soll mit dem Geteilten passieren?', 'shrink' => $question], 409);
+        }
+        $team->shrink($gone, $this->me(), Team::DELETE === $choice ? Team::DELETE : Team::KEEP);
+
+        return null;
     }
 
     private function settings(): WorkspaceSettings

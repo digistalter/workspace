@@ -62,7 +62,6 @@ final class DemoDataCommand extends Command
         $clara = $mk('Clara Weiß', 'clara', '#5f8f3a', [0, 1, 2, 3, 4], [], false);
         $eva = $mk('Eva Brandt', 'eva', '#2a9db0', [0, 1, 2, 3, 4], [0, 4]);
         $anna->setVacationDays(30);
-        $anna->setCarryOver(3);
         $this->em->flush();
         $this->em->createQuery('DELETE FROM '.Event::class.' e')->execute();
         $this->em->createQuery('DELETE FROM '.Task::class.' t')->execute();

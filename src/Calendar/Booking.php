@@ -42,16 +42,17 @@ final class Booking
         $m = $l->getOwner();
         $earliest = $now->modify('+'.$l->getLead().' minutes');
         $from = $now->setTime(0, 0);
-        $to = $l->getExpiresAt();
-        if ($to <= $from) {
-            return [];
-        }
+        $to = $l->until($now);
         $busy = $this->busy($m, $from, $to);
+        $booked = $l->getMaxPerDay() > 0 ? $this->bookedPerDay($l, $from, $to) : [];
         $state = $this->em->find(WorkspaceSettings::class, 1)?->getHolidayState() ?? '';
         $step = self::step($l->getDuration());
         $out = [];
         for ($d = $from; $d < $to; $d = $d->modify('+1 day')) {
             if (!\in_array((int) $d->format('N') - 1, $m->getWorkdays(), true) || Holidays::isHoliday($d, $state)) {
+                continue;
+            }
+            if ($l->getMaxPerDay() > 0 && ($booked[$d->format('Y-m-d')] ?? 0) >= $l->getMaxPerDay()) {
                 continue;
             }
             $day = [];
@@ -80,6 +81,35 @@ final class Booking
         }
 
         return $out;
+    }
+
+    /**
+     * Buchungen über diesen Link je Tag (abgesagte zählen nicht).
+     *
+     * @return array<string, int>
+     */
+    public function bookedPerDay(BookingLink $l, \DateTimeImmutable $from, \DateTimeImmutable $to): array
+    {
+        $out = [];
+        foreach ($this->bookings($l, $from, $to) as $e) {
+            $k = $e->getStartsAt()->format('Y-m-d');
+            $out[$k] = ($out[$k] ?? 0) + 1;
+        }
+
+        return $out;
+    }
+
+    /** @return list<Event> Buchungen über diesen Link im Zeitraum, ohne abgesagte */
+    public function bookings(BookingLink $l, \DateTimeImmutable $from, ?\DateTimeImmutable $to = null): array
+    {
+        $q = $this->em->createQueryBuilder()->select('e')->from(Event::class, 'e')
+            ->where('e.bookingLink = :l AND e.cancelledAt IS NULL AND e.endsAt >= :from')->setParameter('l', $l)->setParameter('from', $from)
+            ->orderBy('e.startsAt', 'ASC');
+        if (null !== $to) {
+            $q->andWhere('e.startsAt < :to')->setParameter('to', $to);
+        }
+
+        return $q->getQuery()->getResult();
     }
 
     /**
@@ -120,14 +150,16 @@ final class Booking
     }
 
     /**
-     * Buchen. Liefert eine Fehlermeldung oder ob die Bestätigung verschickt wurde.
+     * Buchen. Liefert eine Fehlermeldung oder den Termin und ob die Bestätigung verschickt wurde.
      *
-     * @param array{name: string, email: string, phone: string, message: string} $who
+     * @param array{first: string, last: string, email: string, phone: string, message: string, kind: string} $who
+     *
+     * @return string|array{Event, bool}
      */
-    public function book(BookingLink $l, string $day, string $time, array $who, string $baseUrl): string|bool
+    public function book(BookingLink $l, string $day, string $time, array $who, string $baseUrl): string|array
     {
-        if (!$l->isOpen()) {
-            return 'Dieser Link ist nicht mehr gültig.';
+        if (!$l->offers($who['kind'])) {
+            return 'Bitte wähle, wie der Termin stattfinden soll.';
         }
         if (!\in_array($time, $this->slots($l)[$day] ?? [], true)) {
             return 'Diese Zeit ist inzwischen vergeben. Bitte wähle eine andere.';
@@ -135,61 +167,51 @@ final class Booking
         $start = new \DateTimeImmutable($day.' '.$time);
         $end = $start->modify('+'.$l->getDuration().' minutes');
         $m = $l->getOwner();
-        $title = ('' !== $l->getTitle() ? $l->getTitle() : 'Termin').' · '.$who['name'];
-        $ev = new Event($m, 'event', $title, $start, $end, false);
-        $ev->setLocation($l->isPhone() ? 'Rückruf: '.$who['phone'] : $l->getLocation());
+        $name = trim($who['first'].' '.$who['last']);
+        $topic = '' !== $l->getTitle() ? $l->getTitle() : 'Termin';
+        $phone = 'phone' === $who['kind'];
+        $ev = new Event($m, 'event', mb_substr($topic.' mit '.$name, 0, 200), $start, $end, false);
+        $ev->setLocation(match ($who['kind']) {
+            'phone' => 'Rückruf: '.$who['phone'],
+            'place' => $l->getAddress(),
+            default => $l->getVideoUrl(),
+        });
         $note = array_filter([
-            $l->isPhone() ? 'Rückruf unter '.$who['phone'] : ('' !== $who['phone'] ? 'Telefon: '.$who['phone'] : ''),
+            $phone ? 'Rückruf unter '.$who['phone'] : ('' !== $who['phone'] ? 'Telefon: '.$who['phone'] : ''),
             'E-Mail: '.$who['email'],
             '' !== $who['message'] ? "Nachricht:\n".$who['message'] : '',
             'Gebucht über einen Terminlink.',
         ]);
         $ev->setNote(implode("\n\n", $note));
         $ev->setReminder(15);
+        $ev->setBookingLink($l);
         $this->em->persist($ev);
-        $guest = new EventGuest($ev, mb_strtolower(trim($who['email'])), $who['name'], bin2hex(random_bytes(16)));
+        $guest = new EventGuest($ev, mb_strtolower(trim($who['email'])), $name, bin2hex(random_bytes(16)));
         $guest->respond('yes');
         $this->em->persist($guest);
-        $l->book($ev, $who['name'], $who['email'], $who['phone'], $who['message']);
         $this->em->flush();
 
         // Bestätigung an die Person, Hinweis an dich (Fehler beim Senden verhindern die Buchung nicht)
         $e = static fn (string $s) => htmlspecialchars($s, ENT_QUOTES);
-        $intro = '<p>Hallo '.$e($who['name']).',</p><p>dein Termin mit '.$e($m->getName()).' ist gebucht.</p>'
-            .'<p><b>'.$e('' !== $l->getTitle() ? $l->getTitle() : 'Termin').'</b><br>'.$e($this->invites->when($ev)).'</p>'
-            .self::howHtml($l, $who['phone']);
+        $intro = '<p>Hallo '.$e($name).',</p><p>dein Termin mit '.$e($m->getName()).' ist gebucht.</p>'
+            .'<p><b>'.$e($topic).'</b><br>'.$e($this->invites->when($ev)).'</p>'
+            .self::howHtml($l, $who['kind'], $who['phone']);
         $sent = $this->invites->confirmBooking($ev, $guest, $intro, $baseUrl);
-        $this->invites->notifyOwner($ev, 'Neuer Termin', $who['name'].' hat einen Termin gebucht.', $baseUrl);
+        $this->invites->notifyOwner($ev, 'Neuer Termin', $name.' hat einen Termin gebucht.', $baseUrl);
 
-        return $sent;
+        return [$ev, $sent];
     }
 
     /** Wie der Termin stattfindet, für Bestätigungsseite und -mail */
-    public static function howHtml(BookingLink $l, string $phone): string
+    public static function howHtml(BookingLink $l, string $kind, string $phone): string
     {
         $e = static fn (string $s) => htmlspecialchars($s, ENT_QUOTES);
         $first = $e($l->getOwner()->getFirstName());
 
-        return match ($l->getKind()) {
+        return match ($kind) {
             'phone' => '<p>'.$first.' ruft dich unter <b>'.$e($phone).'</b> an.</p>',
-            'place' => '' !== $l->getLocation() ? '<p>Ort: <b>'.nl2br($e($l->getLocation())).'</b></p>' : '',
-            default => '' !== $l->getLocation() ? '<p>Videokonferenz: <a href="'.$e($l->getLocation()).'">'.$e($l->getLocation()).'</a></p>' : '<p>Den Link zur Videokonferenz bekommst du vor dem Termin.</p>',
+            'place' => '' !== $l->getAddress() ? '<p>Ort: <b>'.nl2br($e($l->getAddress())).'</b></p>' : '',
+            default => '' !== $l->getVideoUrl() ? '<p>Videokonferenz: <a href="'.$e($l->getVideoUrl()).'">'.$e($l->getVideoUrl()).'</a></p>' : '<p>Den Link zur Videokonferenz bekommst du vor dem Termin.</p>',
         };
-    }
-
-    /** Abgelaufene und vergangene Links entfernen */
-    public function cleanup(\DateTimeImmutable $now): int
-    {
-        $n = 0;
-        foreach ($this->em->getRepository(BookingLink::class)->findAll() as $l) {
-            $gone = null === $l->getBookedAt() ? $now >= $l->getExpiresAt() : (null === $l->getEvent() || $l->getEvent()->getEndsAt() < $now);
-            if ($gone) {
-                $this->em->remove($l);
-                ++$n;
-            }
-        }
-        $this->em->flush();
-
-        return $n;
     }
 }

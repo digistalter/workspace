@@ -92,16 +92,44 @@ final class TaskTest extends WorkspaceTestCase
         self::assertSame([], array_values(array_filter($cal['events'], static fn ($e) => $e['id'] === $ev['id'])));
     }
 
-    public function testBlockWithoutTaskCreatesOne(): void
+    public function testEffortOnTaskOrSumOfSteps(): void
+    {
+        $this->client->loginUser($this->member('anna', Member::ROLE_ADMIN));
+        $t = $this->api('POST', '/api/tasks', ['title' => 'Angebot']);
+        self::assertNull($t['spent']);
+        $t = $this->api('PATCH', '/api/tasks/'.$t['id'], ['spent' => 90]);
+        self::assertSame(90, $t['spent']);
+
+        // Mit Schritten zählt deren Summe
+        $t = $this->api('PATCH', '/api/tasks/'.$t['id'], ['items' => [['t' => 'Entwurf'], ['t' => 'Abstimmen']]]);
+        self::assertSame([90, null], array_column($t['items'], 'min'), 'Der erste Schritt übernimmt den Aufwand');
+        $t = $this->api('PATCH', '/api/tasks/'.$t['id'], ['items' => [['t' => 'Entwurf', 'min' => 45], ['t' => 'Abstimmen']]]);
+        self::assertSame(45, $t['spent']);
+        $t = $this->api('PATCH', '/api/tasks/'.$t['id'], ['items' => [['t' => 'Entwurf'], ['t' => 'Abstimmen', 'min' => 30]]]);
+        self::assertSame(75, $t['spent'], 'Ohne Angabe bleibt die bisherige Zeit eines Schritts');
+        self::assertSame([45, 30], array_column($t['items'], 'min'));
+        $t = $this->api('PATCH', '/api/tasks/'.$t['id'], ['spent' => 10]);
+        self::assertSame(75, $t['spent'], 'Mit Schritten gibt es keine eigene Zeit');
+
+        // Aufwand trägt nur ein, wem die Aufgabe zugewiesen ist
+        $ben = $this->member('ben');
+        $g = $this->api('POST', '/api/tasks', ['title' => 'Prüfen', 'assignee' => $ben->getId()]);
+        self::assertNull($this->api('PATCH', '/api/tasks/'.$g['id'], ['spent' => 30])['spent']);
+        $this->client->loginUser($ben);
+        self::assertSame(30, $this->api('PATCH', '/api/tasks/'.$g['id'], ['spent' => 30])['spent']);
+    }
+
+    public function testBlockWithoutTaskStaysEmpty(): void
     {
         $this->client->loginUser($this->member('anna', Member::ROLE_ADMIN));
         $day = (new \DateTimeImmutable('monday next week'))->format('Y-m-d');
-        $ev = $this->api('POST', '/api/events', ['kind' => 'task', 'title' => 'Quartalsbelege', 'start' => $day.'T09:00', 'end' => $day.'T10:00', 'tasks' => ['Belege', 'Rechnungen']]);
+        $ev = $this->api('POST', '/api/events', ['kind' => 'task', 'title' => 'Konzentriert arbeiten', 'start' => $day.'T09:00', 'end' => $day.'T10:00', 'tasks' => ['Belege', 'Rechnungen']]);
         $cal = $this->api('GET', '/api/calendar?from='.$day.'&to='.(new \DateTimeImmutable($day.' +1 day'))->format('Y-m-d'));
         $block = array_values(array_filter($cal['events'], static fn ($e) => $e['id'] === $ev['id']))[0];
-        self::assertNotNull($block['taskId']);
-        $t = $this->find($block['taskId']);
-        self::assertSame(['Quartalsbelege', 'due', $day, ['Belege', 'Rechnungen']], [$t['title'], $t['mode'], $t['due'], array_column($t['items'], 't')]);
+        self::assertNull($block['taskId']);
+        self::assertSame('Konzentriert arbeiten', $block['title']);
+        // Aufgaben entstehen nicht aus Arbeitsblöcken
+        self::assertSame([], array_values(array_filter($this->api('GET', '/api/tasks'), static fn ($t) => 'Konzentriert arbeiten' === $t['title'])));
     }
 
     public function testRoutineStartsFreshEachPeriod(): void
