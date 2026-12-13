@@ -92,29 +92,27 @@ final class TaskController extends ApiBase
         return new JsonResponse(['ok' => true]);
     }
 
-    /** Abhaken: index = Unteraufgabe oder 'all' */
+    /** Abhaken (done: true/false, ohne = umschalten) */
     #[Route('/{id}/check', methods: ['POST'], requirements: ['id' => '\d+'])]
     public function check(int $id, Request $r): JsonResponse
     {
         $t = $this->task($id);
         $b = $this->body($r);
-        $index = 'all' === ($b['index'] ?? 'all') ? 'all' : (int) $b['index'];
-        if (!$t->mayCheck($this->me(), $index)) {
-            return $this->fail('Du kannst nur deine eigenen Unteraufgaben abhaken.', 403);
+        if (!$t->mayCheck($this->me())) {
+            return $this->fail('Abhaken kann, wer die Aufgabe vergeben hat oder für sie zuständig ist.', 403);
         }
-        $t->check($index, isset($b['done']) ? (bool) $b['done'] : null, $this->me());
+        $t->check(isset($b['done']) ? (bool) $b['done'] : null, $this->me());
         $this->em->flush();
 
         return new JsonResponse($this->one($t));
     }
 
-    /** Zuteilung annehmen: die Aufgabe oder einen Schritt (step = Kennung) */
+    /** Zuteilung annehmen */
     #[Route('/{id}/accept', methods: ['POST'], requirements: ['id' => '\d+'])]
-    public function accept(int $id, Request $r): JsonResponse
+    public function accept(int $id): JsonResponse
     {
         $t = $this->task($id);
-        $b = $this->body($r);
-        if (!$t->accept($this->me(), isset($b['step']) ? (int) $b['step'] : null)) {
+        if (!$t->accept($this->me())) {
             return $this->fail('Hier gibt es nichts anzunehmen.', 409);
         }
         $this->em->flush();
@@ -122,7 +120,7 @@ final class TaskController extends ApiBase
         return new JsonResponse($this->one($t));
     }
 
-    /** Zuteilung ablehnen, mit Begründung: zurück an die vergebende Person (Schritt: an die Zuständige der Aufgabe) */
+    /** Zuteilung ablehnen, mit Begründung: zurück an die vergebende Person */
     #[Route('/{id}/decline', methods: ['POST'], requirements: ['id' => '\d+'])]
     public function decline(int $id, Request $r): JsonResponse
     {
@@ -133,20 +131,13 @@ final class TaskController extends ApiBase
             return $this->fail('Bitte schreib kurz, warum du ablehnst.');
         }
         $me = $this->me();
-        $step = isset($b['step']) ? (int) $b['step'] : null;
-        if (!$t->decline($me, $reason, $step)) {
+        if (!$t->decline($me, $reason)) {
             return $this->fail('Hier gibt es nichts abzulehnen.', 409);
         }
-        // Wer abgelehnt hat, plant die Aufgabe (den Schritt) auch nicht mehr
+        // Wer abgelehnt hat, plant die Aufgabe auch nicht mehr
         foreach ($this->blocks->ofTasks([$t])[$t->getId()] ?? [] as $p) {
-            if ($p->getEvent()->getOwner() !== $me) {
-                continue;
-            }
-            if (null === $step) {
+            if ($p->getEvent()->getOwner() === $me) {
                 $this->em->remove($p);
-            } elseif (null !== $p->getSteps()) {
-                $rest = array_values(array_diff($p->getSteps(), [$step]));
-                $rest ? $p->setSteps($rest) : $this->em->remove($p);
             }
         }
         $this->em->flush();
@@ -194,13 +185,9 @@ final class TaskController extends ApiBase
             $n->change($me, $title, '');
             $n->release($me);
             $this->em->persist($n);
-            $others = [$t->getOwner(), $t->getAssignee()];
-            foreach (array_filter(array_column($t->getItems(), 'who')) as $who) {
-                $others[] = $this->em->find(Member::class, $who);
-            }
             $seen = [];
-            foreach ($others as $m) {
-                if ($m instanceof Member && $m !== $me && !isset($seen[$m->getId()])) {
+            foreach ([$t->getOwner(), $t->getAssignee()] as $m) {
+                if ($m !== $me && !isset($seen[$m->getId()])) {
                     $seen[$m->getId()] = true;
                     $this->em->persist(new NoteShare($n, $m));
                 }
@@ -232,8 +219,8 @@ final class TaskController extends ApiBase
         if (isset($b['note'])) {
             $t->setNote(mb_substr((string) $b['note'], 0, 5000));
         }
-        // Aufwand trägt nur ein, wem die Aufgabe zugewiesen ist; mit Unteraufgaben steht er dort
-        if (\array_key_exists('spent', $b) && [] === $t->getItems() && $t->getAssignee() === $this->me()) {
+        // Aufwand trägt nur ein, wem die Aufgabe zugewiesen ist
+        if (\array_key_exists('spent', $b) && $t->getAssignee() === $this->me()) {
             $t->setSpent($b['spent']);
         }
         if (isset($b['mode'])) {
@@ -242,21 +229,6 @@ final class TaskController extends ApiBase
                 return 'Gib an, bis wann die Aufgabe erledigt sein soll.';
             }
             $t->setSchedule((string) $b['mode'], false === $due ? null : $due);
-        }
-        if (isset($b['items']) && \is_array($b['items'])) {
-            $ids = array_map(static fn (Member $m) => $m->getId(), $this->em->getRepository(Member::class)->findAll());
-            $items = array_values(array_map(static fn ($x) => \is_array($x) ? $x : ['t' => (string) $x], $b['items']));
-            foreach ($items as $i => $x) {
-                if (isset($x['who']) && !\in_array((int) $x['who'], $ids, true)) {
-                    $items[$i]['who'] = null;
-                }
-                // Aufwand eines Schritts nur von der zuständigen Person, sonst bleibt der bisherige
-                if (($items[$i]['who'] ?? null) !== null ? (int) $items[$i]['who'] !== $this->me()->getId() : $t->getAssignee() !== $this->me()) {
-                    unset($items[$i]['min']);
-                }
-            }
-            // Wer neu einen Schritt bekommt, nimmt ihn an oder lehnt ab (und sieht einen Hinweis)
-            $t->setItems($items, false, $this->me());
         }
 
         return null;

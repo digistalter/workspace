@@ -11,7 +11,7 @@ use Doctrine\ORM\Mapping as ORM;
 
 /**
  * Eine Aufgabe: was zu tun ist, wer verantwortlich ist und bis wann, mit oder ohne Fälligkeit.
- * Zuteilungen (Aufgabe oder Schritt) werden angenommen oder mit Begründung abgelehnt.
+ * Zuteilungen werden angenommen oder mit Begründung abgelehnt.
  * Wann daran gearbeitet wird, plant jede Person selbst in Arbeitsblöcken (BlockTask).
  */
 #[ORM\Entity]
@@ -51,20 +51,11 @@ class Task
     #[ORM\Column(type: Types::DATE_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $due = null;
 
-    /**
-     * Unteraufgaben (Schritte) mit fester Kennung, eigener Person (null = wer für die Aufgabe zuständig ist),
-     * angenommen (ok), Häkchen und Aufwand in Minuten.
-     *
-     * @var list<array{id: int, t: string, who: int|null, ok: bool, done: bool, min: int|null}>
-     */
-    #[ORM\Column(type: Types::JSON)]
-    private array $items = [];
-
-    /** Gearbeitete Zeit in Minuten, solange es keine Unteraufgaben gibt */
+    /** Gearbeitete Zeit in Minuten */
     #[ORM\Column(nullable: true)]
     private ?int $spent = null;
 
-    /** Erledigt (nur ohne Unteraufgaben; mit Unteraufgaben zählen deren Häkchen) */
+    /** Erledigt */
     #[ORM\Column(options: ['default' => false])]
     private bool $done = false;
 
@@ -114,8 +105,8 @@ class Task
     }
 
     /**
-     * Eintrag im Verlauf: new (angelegt), assign (vergeben), accept, decline (mit Begründung r), step (Schritt erledigt),
-     * done, reopen, plan (eingeplant), note (Notiz angehängt). t = Schritt oder Notiz.
+     * Eintrag im Verlauf: new (angelegt), assign (vergeben), accept, decline (mit Begründung r),
+     * done, reopen, plan (eingeplant), note (Notiz angehängt). t = Notiz oder Termin.
      */
     public function addLog(string $kind, ?Member $by, string $text = '', ?Member $to = null, string $reason = ''): void
     {
@@ -166,68 +157,30 @@ class Task
 
     public function isAccepted(): bool { return $this->accepted; }
 
-    /** Index eines Schritts nach Kennung */
-    public function stepIndex(int $id): ?int
+    /** Zuteilung annehmen */
+    public function accept(Member $by): bool
     {
-        foreach ($this->items as $i => $x) {
-            if ($x['id'] === $id) {
-                return $i;
-            }
+        if ($by !== $this->assignee || $this->accepted) {
+            return false;
         }
-
-        return null;
-    }
-
-    /** Zuteilung annehmen: die Aufgabe (step null) oder einen eigenen Schritt */
-    public function accept(Member $by, ?int $step = null): bool
-    {
-        if (null === $step) {
-            if ($by !== $this->assignee || $this->accepted) {
-                return false;
-            }
-            $this->accepted = true;
-            $this->addLog('accept', $by);
-        } else {
-            $i = $this->stepIndex($step);
-            if (null === $i || $this->items[$i]['who'] !== $by->getId() || $this->items[$i]['ok']) {
-                return false;
-            }
-            $this->items[$i]['ok'] = true;
-            $this->addLog('accept', $by, $this->items[$i]['t']);
-        }
+        $this->accepted = true;
+        $this->addLog('accept', $by);
         unset($this->news[(string) $by->getId()]);
         $this->touch();
 
         return true;
     }
 
-    /**
-     * Zuteilung ablehnen, mit Begründung: die Aufgabe geht an die vergebende Person zurück,
-     * ein Schritt an die Person, die für die Aufgabe zuständig ist.
-     */
-    public function decline(Member $by, string $reason, ?int $step = null): bool
+    /** Zuteilung ablehnen, mit Begründung: die Aufgabe geht an die vergebende Person zurück */
+    public function decline(Member $by, string $reason): bool
     {
-        if (null === $step) {
-            if ($by !== $this->assignee || $by === $this->owner) {
-                return false;
-            }
-            $this->assignee = $this->owner;
-            $this->accepted = true;
-            $this->addLog('decline', $by, '', null, $reason);
-            $this->notify($this->owner, 'declined', $by);
-        } else {
-            $i = $this->stepIndex($step);
-            if (null === $i || $this->items[$i]['who'] !== $by->getId()) {
-                return false;
-            }
-            $this->items[$i]['who'] = null;
-            $this->items[$i]['ok'] = true;
-            $this->addLog('decline', $by, $this->items[$i]['t'], null, $reason);
-            $this->notify($this->assignee, 'declined', $by);
-            if ($this->owner !== $this->assignee) {
-                $this->notify($this->owner, 'declined', $by);
-            }
+        if ($by !== $this->assignee || $by === $this->owner) {
+            return false;
         }
+        $this->assignee = $this->owner;
+        $this->accepted = true;
+        $this->addLog('decline', $by, '', null, $reason);
+        $this->notify($this->owner, 'declined', $by);
         unset($this->news[(string) $by->getId()]);
         $this->touch();
 
@@ -256,15 +209,8 @@ class Task
 
     public function markSeen(Member $m): void { unset($this->news[(string) $m->getId()]); }
 
-    /** Darf die Person abhaken? Vergebende und Verantwortliche alles, sonst nur die eigenen Unteraufgaben */
-    public function mayCheck(Member $m, int|string $index): bool
-    {
-        if ($m === $this->owner || $m === $this->assignee) {
-            return true;
-        }
-
-        return 'all' !== $index && ($this->items[(int) $index]['who'] ?? null) === $m->getId();
-    }
+    /** Darf die Person abhaken? Wer vergeben hat und wer verantwortlich ist */
+    public function mayCheck(Member $m): bool { return $m === $this->owner || $m === $this->assignee; }
 
     /** Termine, Art und Zuteilung bestimmt nur, wer vergeben hat */
     public function maySchedule(Member $m): bool { return $m === $this->owner; }
@@ -280,146 +226,43 @@ class Task
         $this->due = 'due' === $this->mode ? $due : null;
     }
 
-    /** @return list<array{id: int, t: string, who: int|null, ok: bool, done: bool, min: int|null}> */
-    public function getItems(): array { return $this->items; }
-
     /** Minuten aus einer Eingabe: leer = keine Angabe, sonst 0 bis 100 Stunden */
     public static function minutes(mixed $v): ?int
     {
         return null === $v || '' === $v ? null : max(0, min(6000, (int) $v));
     }
 
-    /** Eigene Angabe (nur ohne Unteraufgaben) */
+    /** Gearbeitete Zeit in Minuten */
     public function getSpent(): ?int { return $this->spent; }
     public function setSpent(mixed $m): void { $this->spent = self::minutes($m); }
 
-    /** Gearbeitete Zeit insgesamt: ohne Unteraufgaben die eigene Angabe, sonst die Summe der Unteraufgaben */
-    public function spentTotal(): ?int
-    {
-        if ([] === $this->items) {
-            return $this->spent;
-        }
-        $mins = array_filter(array_column($this->items, 'min'), static fn ($m) => null !== $m);
+    public function isDone(): bool { return $this->done; }
 
-        return [] === $mins ? null : (int) array_sum($mins);
-    }
-
-    /**
-     * Unteraufgaben setzen. Schritte mit Kennung (id) behalten Häkchen und Aufwand, neue bekommen eine Kennung.
-     * Häkchen kommen aus dem bisherigen Stand, damit gleichzeitiges Abhaken durch andere nicht verloren geht;
-     * nur mit $withState aus den übergebenen Daten. Wer einen Schritt jemand anderem gibt, wartet auf die Annahme.
-     *
-     * @param list<array{id?: mixed, t?: mixed, who?: mixed, done?: mixed, min?: mixed}> $items
-     */
-    public function setItems(array $items, bool $withState = false, ?Member $by = null): void
-    {
-        $old = [];
-        $byText = [];
-        foreach ($this->items as $o) {
-            $old[$o['id']] = $o;
-            $byText[$o['t']][] = $o['id'];
-        }
-        $next = max([0, ...array_keys($old)]) + 1;
-        $out = [];
-        $used = [];
-        foreach ($items as $x) {
-            $t = mb_substr(trim((string) ($x['t'] ?? '')), 0, 200);
-            if ('' === $t) {
-                continue;
-            }
-            $id = isset($x['id']) && isset($old[(int) $x['id']]) && !isset($used[(int) $x['id']]) ? (int) $x['id'] : null;
-            // Ohne Kennung: derselbe Text wie vorher (älterer Stand der Oberfläche)
-            while (null === $id && [] !== ($byText[$t] ?? [])) {
-                $c = array_shift($byText[$t]);
-                $id = isset($used[$c]) ? null : $c;
-            }
-            $o = null !== $id ? $old[$id] : null;
-            $id ??= $next++;
-            $used[$id] = true;
-            $who = isset($x['who']) ? (int) $x['who'] : null;
-            $ok = null === $who || ($o['who'] ?? false) === $who ? ($o['ok'] ?? true) || null === $who : null === $by || $who === $by->getId();
-            $out[] = [
-                'id' => $id, 't' => $t, 'who' => $who, 'ok' => (bool) $ok,
-                'done' => $withState ? (bool) ($x['done'] ?? false) : (bool) ($o['done'] ?? false),
-                'min' => \array_key_exists('min', $x) ? self::minutes($x['min']) : ($o['min'] ?? null),
-            ];
-            if (null !== $who && $who !== ($o['who'] ?? null) && !$ok && null !== $by) {
-                $this->news[(string) $who] = ['k' => 'new', 'by' => $by->getId()];
-            }
-        }
-        // Erste Unteraufgabe übernimmt den Aufwand, der bisher an der Aufgabe stand
-        if ([] === $this->items && [] !== $out && null !== $this->spent) {
-            $out[0]['min'] ??= $this->spent;
-            $this->spent = null;
-        }
-        $this->items = $out;
-        $this->syncDone();
-    }
-
-    public function isDone(): bool
-    {
-        return [] === $this->items ? $this->done : !\in_array(false, array_column($this->items, 'done'), true);
-    }
-
-    /**
-     * Häkchen setzen: ein Schritt (Index) oder alles ('all'); null = umschalten.
-     */
-    public function check(int|string $index, ?bool $value = null, ?Member $by = null): void
+    /** Erledigt setzen; null = umschalten */
+    public function check(?bool $value = null, ?Member $by = null): void
     {
         $this->touch();
-        $wasDone = $this->isDone();
-        $stepWas = 'all' !== $index && isset($this->items[(int) $index]) ? $this->items[(int) $index]['done'] : null;
-        if ([] === $this->items) {
-            $this->done = $value ?? !$this->done;
-        } elseif ('all' === $index) {
-            $to = $value ?? !$this->isDone();
-            foreach ($this->items as $i => $x) {
-                $this->items[$i]['done'] = $to;
-            }
-        } elseif (isset($this->items[(int) $index])) {
-            $this->items[(int) $index]['done'] = $value ?? !$this->items[(int) $index]['done'];
-        }
-        $this->syncDone();
-        if (!$wasDone && $this->isDone()) {
-            $this->addLog('done', $by);
-        } elseif ($wasDone && !$this->isDone()) {
-            $this->addLog('reopen', $by);
-        } elseif (false === $stepWas && $this->items[(int) $index]['done']) {
-            $this->addLog('step', $by, $this->items[(int) $index]['t']);
-        }
-        // Wer vergeben hat, erfährt, dass die Aufgabe fertig ist
-        if (!$wasDone && $this->isDone() && null !== $by && $by !== $this->owner) {
-            $this->notify($this->owner, 'done', $by);
-        } elseif ($wasDone && !$this->isDone() && 'done' === ($this->newsFor($this->owner)['k'] ?? null)) {
-            $this->markSeen($this->owner);
-        }
-    }
-
-    /** Person verlässt den Workspace: ihre Unteraufgaben werden frei */
-    public function forget(Member $m): void
-    {
-        foreach ($this->items as $i => $x) {
-            if ($x['who'] === $m->getId()) {
-                $this->items[$i]['who'] = null;
-                $this->items[$i]['ok'] = true;
-            }
-        }
-        unset($this->news[(string) $m->getId()]);
-    }
-
-    private function syncDone(): void
-    {
-        $done = $this->isDone();
-        if ($done && null === $this->doneAt) {
+        $was = $this->done;
+        $this->done = $value ?? !$this->done;
+        if ($this->done && !$was) {
             $this->doneAt = new \DateTimeImmutable();
-        } elseif (!$done) {
+            $this->addLog('done', $by);
+            // Wer vergeben hat, erfährt, dass die Aufgabe fertig ist
+            if (null !== $by && $by !== $this->owner) {
+                $this->notify($this->owner, 'done', $by);
+            }
+        } elseif (!$this->done && $was) {
             $this->doneAt = null;
+            $this->addLog('reopen', $by);
+            if ('done' === ($this->newsFor($this->owner)['k'] ?? null)) {
+                $this->markSeen($this->owner);
+            }
         }
     }
 
-    /** Beteiligt: angelegt, verantwortlich oder für eine Unteraufgabe eingetragen */
-    public function involves(Member $m): bool
-    {
-        return $m === $this->owner || $m === $this->assignee || \in_array($m->getId(), array_column($this->items, 'who'), true);
-    }
+    /** Person verlässt den Workspace: ihre Hinweise entfallen */
+    public function forget(Member $m): void { unset($this->news[(string) $m->getId()]); }
+
+    /** Beteiligt: angelegt oder verantwortlich */
+    public function involves(Member $m): bool { return $m === $this->owner || $m === $this->assignee; }
 }

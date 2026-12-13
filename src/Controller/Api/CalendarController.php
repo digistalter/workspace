@@ -290,7 +290,7 @@ final class CalendarController extends ApiBase
         $occ = (string) ($b['occ'] ?? $ev->getStartsAt()->format('Y-m-d'));
         // Arbeitsblock mit Aufgaben: Häkchen gehören der Aufgabe
         if (isset($b['task'])) {
-            $this->blocks->check($ev, $occ, (int) $b['task'], isset($b['step']) ? (int) $b['step'] : null, $this->me(), isset($b['done']) ? (bool) $b['done'] : null);
+            $this->blocks->check($ev, $occ, (int) $b['task'], $this->me(), isset($b['done']) ? (bool) $b['done'] : null);
             $this->em->flush();
 
             return new JsonResponse(Blocks::json($this->blocks->forOcc($ev, $occ)));

@@ -15,8 +15,8 @@ export interface CalEvent {
   unseen?: boolean; changeNote?: string | null; cancelled?: boolean; vacationDays?: Record<string, number> | null; halfStart?: boolean; halfEnd?: boolean
 }
 export interface DueMark { id: number; title: string; date: string; done: boolean; late: boolean }
-/** Arbeitsblock: eine gewählte Aufgabe mit den gewählten Schritten */
-export interface BlockPick { task: number; title: string; done: boolean; steps: { id: number; t: string; done: boolean; who: number | null }[] }
+/** Arbeitsblock: eine gewählte Aufgabe */
+export interface BlockPick { task: number; title: string; done: boolean }
 export interface Presence { people: { id: number; state: 'home' | 'off' }[]; canHome: boolean }
 export interface VacSummary { year: number; used: number; total: number | null; next: string | null }
 

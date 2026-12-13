@@ -758,20 +758,9 @@ form:has(.bkkinds input[value=phone]:checked) .bkphone input::placeholder { colo
 .tdbody { grid-area: body; padding: 4px 28px 40px 64px; }
 .tdbody .sect { display: flex; align-items: center; font-size: 11px; text-transform: uppercase; letter-spacing: .07em; font-weight: 600; color: var(--muted); margin: 22px 0 6px; }
 .tdbody .sect .r { margin-left: auto; letter-spacing: 0; text-transform: none; font-size: 12px; font-weight: 500; }
-.tdbar { height: 4px; border-radius: 2px; background: var(--fill-2); overflow: hidden; margin-bottom: 4px; } .tdbar i { display: block; height: 100%; background: var(--ok); }
-.tstep { display: flex; align-items: center; gap: 12px; min-height: 42px; border-bottom: 1px solid var(--line-soft); }
-.tstep .cb { width: 18px; height: 18px; border-radius: 5px; } .tstep .cb.round { border-radius: 50%; } .tstep .cb .ic svg { width: 11px; height: 11px; }
-.tsin { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 14.5px; color: var(--ink); padding: 6px 0; }
-.tstep.done .tsin { color: var(--muted); text-decoration: line-through; }
-.swhen { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--accent-ink); white-space: nowrap; } .swhen .ic svg { width: 13px; height: 13px; }
-.twho2 { grid-template-columns: none; width: 28px; height: 28px; border: 0; background: none; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: var(--muted); padding: 0; }
-.twho2:not(.set) { opacity: 0; } .tstep:hover .twho2, .twho2:focus-visible { opacity: 1; }
-.twho2 .ic svg { width: 15px; height: 15px; }
 .tsx { width: 28px; height: 28px; border: 0; background: none; border-radius: 8px; display: grid; place-items: center; cursor: pointer; color: var(--muted); opacity: 0; padding: 0; flex: none; }
 .tsx:hover { background: var(--fill); color: var(--ink); } .tstep:hover .tsx, .lnote:hover .tsx, .tsx:focus-visible { opacity: 1; }
 .tsx .ic svg { width: 14px; height: 14px; }
-.tstep.add { border-bottom: 0; color: var(--muted); } .tstep.add .ic svg { width: 18px; height: 18px; } .tstep.add .tsin::placeholder { color: var(--muted); }
-.tstep.add.off { opacity: .5; }
 .tdesc { display: block; width: 100%; min-height: 26px; border: 0; outline: 0; resize: none; background: none; padding: 0; font: inherit; font-size: 14.5px; line-height: 1.6; color: var(--ink-2); overflow: hidden; }
 .lnote { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 0 8px 0 12px; border: 1px solid var(--line-soft); border-radius: var(--r-md); margin-bottom: 8px; cursor: pointer; transition: border-color .12s; }
 .lnote:hover { border-color: var(--line); } .lnote.priv { cursor: default; }
@@ -820,16 +809,12 @@ form:has(.bkkinds input[value=phone]:checked) .bkphone input::placeholder { colo
   .tdprops .pblocks { padding: 8px 0; }
   .tdbody { padding: 4px 20px 24px; }
   .tdlog { padding: 0 20px 32px; }
-  .twho2:not(.set), .tsx { opacity: 1; }
   .tsx { display: none; }
   .railset { display: none !important; }
 }
 .rtool .rtt { display: none; } @media (max-width: 760px) { .rtool .rtt { display: inline; } }
 .tdesc::placeholder { color: var(--muted); }
 .trw .w b .tnew { display: inline-block; vertical-align: 2px; margin-right: 7px; }
-.tstep textarea.tsin { resize: none; overflow: hidden; line-height: 1.45; display: block; }
-.tstep:has(textarea.tsin) { align-items: flex-start; } .tstep:has(textarea.tsin) > .cb { margin-top: 12px; } .tstep:has(textarea.tsin) > .swhen { margin-top: 12px; } .tstep:has(textarea.tsin) > .twho2, .tstep:has(textarea.tsin) > .tsx, .tstep:has(textarea.tsin) > .pvw { margin-top: 7px; }
-.tstep textarea.tsin { padding: 10px 0; }
 .nchip { flex: none; } .nchip.ntask { flex: 0 1 auto; min-width: 0; } .nchip.ntask .nct { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .nchip.ntask .ic { flex: none; }
 /* Handy: Kopfzeile oben angeheftet; Safari färbt die Statusleiste nach angehefteten Leisten am oberen Rand */
@@ -876,19 +861,12 @@ a.btn.wide { display: flex; justify-content: center; }
 .pv.pmin span, .pv .pvs { margin-left: auto; font-size: 12px; color: var(--muted); }
 .pv.pmin:focus-within { border-color: var(--accent); }
 .pv .ic svg { width: 15px; height: 15px; color: var(--muted); }
-.tmin { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px; border: 0; border-radius: 13px; background: var(--fill); color: var(--ink-2); font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
-.tmin .ic svg { width: 13px; height: 13px; color: var(--muted); }
-button.tmin:not(.set) { width: 28px; padding: 0; justify-content: center; background: none; opacity: 0; } .tstep:hover button.tmin:not(.set), button.tmin:focus-visible { opacity: 1; }
-button.tmin:disabled { cursor: default; }
-.tmin.on { background: var(--paper); box-shadow: inset 0 0 0 1px var(--accent); cursor: text; }
-.tmin.on input { width: 40px; border: 0; background: none; padding: 0; font: inherit; color: inherit; outline: none; }
-.tstep:has(textarea.tsin) > .tmin { margin-top: 8px; }
-@media (max-width: 760px) { button.tmin:not(.set) { opacity: 1; } }
 /* E-Mail-Regeln: „Neue Regel“ so breit wie die anderen Knöpfe der Seite */
 @media (min-width: 761px) { .page .rules .prow > .btn.sug { width: 180px; min-width: 0; padding: 0 12px; justify-content: center; } }
 @media (min-width: 761px) and (max-width: 1150px) { .page .rules .prow > .btn.sug { width: 140px; } }
 /* Aufgaben: vier Ansichten (Meine, Vergeben, Vorlagen, Erledigt) */
 .cseg.four .vseg { grid-template-columns: repeat(4, 1fr); } .cseg.four .vseg button { min-width: 0; }
+.cseg.two .vseg { grid-template-columns: repeat(2, 1fr); }
 .vcount.new { background: var(--accent); color: var(--on-accent); }
 .tside2 .frow .cnt.new { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--on-accent); line-height: 18px; text-align: center; font-weight: 600; }
 /* Aufgabe: Annehmen oder Ablehnen */
@@ -898,17 +876,10 @@ button.tmin:disabled { cursor: default; }
 .tdwhy { display: flex; flex-direction: column; gap: 8px; flex: 1 1 100%; min-width: 0; } .tdwhy textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 60px; }
 .tdwhy .acts { display: flex; justify-content: flex-end; gap: 8px; } .tdwhy .acts .btn { flex: 0 1 120px; min-width: 0; justify-content: center; }
 .tdwhy.step { padding: 10px 0 12px 32px; border-bottom: 1px solid var(--line-soft); }
-.tstep.ask .tsin { font-weight: 500; }
-.sask { display: inline-flex; gap: 6px; flex: none; } .sask .btn { height: 28px; padding: 0 10px; font-size: 12.5px; }
 .tdlog p q { display: block; margin-top: 2px; font-style: italic; color: var(--ink); quotes: "„" "“"; }
 .tdlog p span { min-width: 0; }
 /* Neue Aufgabe aus Vorlage */
-.tdtpl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 18px 0 4px; font-size: 12.5px; color: var(--muted); }
-.tdtpl .chip { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); color: var(--ink); font: inherit; font-size: 12.5px; cursor: pointer; }
-.tdtpl .chip:hover { border-color: var(--accent); } .tdtpl .chip .ic svg { width: 13px; height: 13px; }
 /* Vorlagen */
-.tplic { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 20px; height: 20px; color: var(--muted); }
-.tplic.big { margin-top: 5px; } .trw.tplr .tplic { color: var(--accent); }
 .tnum { flex: none; width: 20px; text-align: center; font-size: 12px; font-weight: 600; color: var(--muted); }
 .tpluse { width: 100%; justify-content: center; }
 .tpldet .tdprops .pmin input[type=date] { width: 100%; }
@@ -917,11 +888,6 @@ button.tmin:disabled { cursor: default; }
 .bpick { border: 1px solid var(--line-soft); border-radius: var(--r-md); padding: 6px 8px 6px 10px; }
 .bph { display: flex; align-items: center; gap: 8px; min-height: 30px; } .bph b { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bph > .ic { color: var(--ev-task, var(--ok)); }
-.bpick .subt { padding-left: 24px; } .bpick .subt .titem { cursor: pointer; }
-.pop .tgrp { margin: 6px 0 0; font-size: 12px; font-weight: 600; } .pop .tgrp .link { font-weight: 600; color: var(--ink); }
-.pop .titem.sub { padding-left: 14px; }
-.bph .tsx, .tpldet .tstep .tsx { opacity: 1; }
-.tstep:has(textarea.tsin) > .tnum { margin-top: 12px; line-height: 18px; } .tstep:has(textarea.tsin) > .sask { margin-top: 7px; }
 .nfaces i.more { background: var(--fill-2); color: var(--muted); font-size: 9.5px; } .nshare .nfaces i { width: 20px; height: 20px; font-size: 9.5px; }
 .tfaces { flex: none; }
 /* Gesichter in Listen: Ring in der Farbe der Zeile */
@@ -954,10 +920,6 @@ button.tmin:disabled { cursor: default; }
 .ttr .tt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14.5px; font-weight: 500; color: var(--ink); }
 .ttr .tt .tnew { display: inline-block; vertical-align: 2px; margin-right: 8px; }
 .ttr.done .tt { color: var(--muted); text-decoration: line-through; }
-.ttr .tx { width: 22px; height: 22px; margin-left: -6px; flex: none; border: 0; background: none; border-radius: 6px; display: grid; place-items: center; color: var(--muted); cursor: pointer; padding: 0; }
-.ttr .tx:hover { background: var(--fill); color: var(--ink); }
-.ttr .tx .ic svg { width: 13px; height: 13px; transform: rotate(-90deg); transition: transform .15s; } .ttr .tx.open .ic svg { transform: none; }
-.tth > span:nth-child(2) { padding-left: 26px; }
 .tbadge { display: inline-flex; align-items: center; gap: 4px; flex: none; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
 .tbadge .ic svg { width: 13px; height: 13px; }
 .tst { display: inline-flex; align-items: center; gap: 6px; justify-self: start; height: 26px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--line-soft); background: var(--surface); font-size: 12.5px; font-weight: 500; color: var(--ink-2); white-space: nowrap; }
@@ -972,17 +934,7 @@ button.tmin:disabled { cursor: default; }
 .ttr .tdue.late { color: var(--danger); font-weight: 500; }
 .ttable .tmut { color: var(--muted); }
 /* Schritte unter der Aufgabe */
-.ttr.sub { min-height: 44px; background: var(--surface); }
-.ttr.sub:hover { background: var(--fill); }
-.ttr.sub .tn { padding-left: 26px; }
-.ttr.sub .cb { width: 18px; height: 18px; border-radius: 5px; } .ttr.sub .cb .ic svg { width: 11px; height: 11px; }
-.ttr.sub .tt { font-size: 14px; font-weight: 400; color: var(--ink-2); }
-.ttr.sub.done .tt { color: var(--muted); }
-.ttr.sub .tst { height: 24px; font-size: 12px; }
-.ttr.sub .nfaces i { width: 22px; height: 22px; font-size: 10px; border-color: var(--surface); }
 /* Vorlagen */
-.ttable.tpls { --tcols: 52px minmax(0, 1fr) 112px; }
-.ttable.tpls .ttr .tplic { justify-self: center; }
 /* Geöffnete Aufgabe: Leiste von rechts über der Tabelle */
 .tdrawer { position: absolute; top: 0; right: 0; bottom: 0; width: min(560px, 100%); z-index: 5; overflow: auto; background: var(--paper); border-left: 1px solid var(--line-soft); box-shadow: var(--sh-lg); animation: tdin .18s var(--ease, ease-out); }
 .tdrawer > .cdetail { min-height: 100%; overflow: visible; }
@@ -999,5 +951,4 @@ button.tmin:disabled { cursor: default; }
   .ttg { padding: 0 16px 0 19px; }
   .ttr { min-height: 56px; }
   .ttr .tdue { text-align: right; }
-  .ttr.sub .tn { padding-left: 26px; }
 }

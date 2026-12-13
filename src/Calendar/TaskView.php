@@ -77,7 +77,7 @@ final class TaskView
             }
             if (null !== $start) {
                 $planned[] = ['id' => $e->getId(), 'start' => $start->format($e->isAllDay() ? 'Y-m-d' : 'Y-m-d\TH:i'), 'allDay' => $e->isAllDay(),
-                    'mine' => $e->getOwner() === $me, 'who' => $e->getOwner()->getId(), 'steps' => $p->getSteps()];
+                    'mine' => $e->getOwner() === $me, 'who' => $e->getOwner()->getId()];
             }
         }
         usort($planned, static fn ($a, $b) => $a['start'] <=> $b['start']);
@@ -85,10 +85,9 @@ final class TaskView
         $staleDays = 'open' === $t->getMode() && !$done ? (int) $t->getTouchedAt()->diff($now)->days : 0;
 
         return [
-            'id' => $t->getId(), 'title' => $t->getTitle(), 'note' => $t->getNote(), 'mode' => $t->getMode(), 'spent' => $t->spentTotal(),
+            'id' => $t->getId(), 'title' => $t->getTitle(), 'note' => $t->getNote(), 'mode' => $t->getMode(), 'spent' => $t->getSpent(),
             'due' => $t->getDue()?->format('Y-m-d'),
             'owner' => $t->getOwner()->getId(), 'assignee' => $t->getAssignee()->getId(), 'accepted' => $t->isAccepted(),
-            'items' => $t->getItems(),
             'done' => $done, 'doneAt' => $t->getDoneAt()?->format('Y-m-d'),
             'late' => 'due' === $t->getMode() && !$done && $t->getDue() < $today,
             'stale' => $staleDays >= Task::STALE_DAYS ? intdiv($staleDays, 7) : null,
@@ -126,8 +125,7 @@ final class TaskView
         $today = new \DateTimeImmutable('today');
         $due = [];
         foreach ($this->involved($me) as $t) {
-            $mine = $t->getAssignee() === $me || \in_array($me->getId(), array_column($t->getItems(), 'who'), true);
-            if ($mine && 'due' === $t->getMode() && null !== $t->getDue() && $t->getDue() >= $from && $t->getDue() < $to) {
+            if ($t->getAssignee() === $me && 'due' === $t->getMode() && null !== $t->getDue() && $t->getDue() >= $from && $t->getDue() < $to) {
                 $done = $t->isDone();
                 $due[] = ['id' => $t->getId(), 'title' => $t->getTitle(), 'date' => $t->getDue()->format('Y-m-d'), 'done' => $done, 'late' => !$done && $t->getDue() < $today];
             }

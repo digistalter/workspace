@@ -6,7 +6,7 @@ import { api, avStyle, state, toast } from '../api'
 import { suggest } from '../mail/suggest'
 import { ARTEN, cal, dez, dur, load, local, parse, ymd } from './store'
 import DurationSelect from './DurationSelect.vue'
-import { inBacklog, loadTasks, myStepIds, tk } from './tasks'
+import { inBacklog, loadTasks, tk } from './tasks'
 
 // Formular aus dem Eintrag (neu oder bearbeiten)
 const src = cal.edit!
@@ -36,9 +36,9 @@ const f = reactive({
   halfStart: !!src.halfStart,
   halfEnd: !!src.halfEnd,
 })
-// Arbeitsblock: gewählte Aufgaben aus meinem Backlog, bei Aufgaben mit Schritten die gewählten Schritte
-interface BPick { task: number; title: string; steps: number[] | null }
-const bpicks = ref<BPick[]>((src.picks ?? []).map((p) => ({ task: p.task, title: p.title, steps: p.steps.length ? p.steps.map((x) => x.id) : null })))
+// Arbeitsblock: gewählte Aufgaben aus meinem Backlog
+interface BPick { task: number; title: string }
+const bpicks = ref<BPick[]>((src.picks ?? []).map((p) => ({ task: p.task, title: p.title })))
 if (!tk.loaded) loadTasks()
 const taskOf = (id: number) => tk.list.find((t) => t.id === id) ?? null
 /** Zur Auswahl: was in meinem Backlog steht und noch nicht im Block ist */
@@ -47,22 +47,9 @@ const addSel = ref(0)
 function addTask(id: number) {
   const t = taskOf(id)
   addSel.value = 0
-  if (!t) return
-  const open = t.items.filter((x) => !x.done && myStepIds(t).includes(x.id)).map((x) => x.id)
-  bpicks.value.push({ task: t.id, title: t.title, steps: t.items.length ? open : null })
+  if (t) bpicks.value.push({ task: t.id, title: t.title })
 }
 function removeTask(i: number) { bpicks.value.splice(i, 1) }
-/** Schritte, die im Block wählbar sind: meine und die schon gewählten */
-function stepsOf(p: BPick) {
-  const t = taskOf(p.task)
-  if (!t || p.steps === null) return []
-  const mine = myStepIds(t)
-  return t.items.filter((x) => mine.includes(x.id) || p.steps!.includes(x.id))
-}
-function toggleStep(p: BPick, id: number) {
-  if (!p.steps) return
-  p.steps = p.steps.includes(id) ? p.steps.filter((x) => x !== id) : [...p.steps, id]
-}
 
 const busy = ref(false)
 const error = ref('')
@@ -165,7 +152,7 @@ async function save() {
     body.guestAccount = f.guestAccount
   }
   if (f.kind === 'task') {
-    body.picks = bpicks.value.filter((p) => p.steps === null || p.steps.length).map((p) => ({ task: p.task, steps: p.steps }))
+    body.picks = bpicks.value.map((p) => ({ task: p.task }))
     if (!isNew && src.repeat && src.occ) body.occ = src.occ
   }
   if (f.kind === 'vac') { body.halfStart = f.halfStart; body.halfEnd = f.halfEnd; if (override.value != null) body.vacationOverride = override.value }
@@ -224,9 +211,6 @@ watch(() => f.startTime, (v, o) => {
         <div class="bpicks">
           <div v-for="(p, k) in bpicks" :key="p.task" class="bpick">
             <div class="bph"><Icon name="tasks" /><b>{{ taskOf(p.task)?.title ?? p.title }}</b><button type="button" class="tsx" title="Aus dem Block nehmen" @click="removeTask(k)"><Icon name="x" /></button></div>
-            <div v-if="p.steps" class="subt">
-              <button v-for="x in stepsOf(p)" :key="x.id" type="button" class="titem" :class="{ done: x.done }" @click="toggleStep(p, x.id)"><span class="cb" :class="{ on: p.steps.includes(x.id) }"><Icon name="check" /></span><span style="flex:1">{{ x.t }}</span></button>
-            </div>
           </div>
           <select v-model="addSel" class="inp" :disabled="!backlog.length" @change="addTask(addSel)">
             <option :value="0">{{ backlog.length ? 'Aufgabe hinzufügen …' : bpicks.length ? 'Keine weiteren offenen Aufgaben' : 'Keine offenen Aufgaben' }}</option>

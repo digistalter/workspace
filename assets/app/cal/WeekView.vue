@@ -177,7 +177,7 @@ async function up() {
   const where = `${dayName(start)}, ${hm(start)}`
   try {
     if (p.copy) {
-      await api('POST', '/api/events', { kind: e.kind, title: e.title, start: local(start), end: local(end), location: e.location, note: e.note, private: e.private, reminder: e.reminder, travel: e.travel, buffer: e.buffer, ...(e.picks?.length ? { picks: e.picks.map((p) => ({ task: p.task, steps: p.steps.length ? p.steps.map((x) => x.id) : null })) } : { tasks: (e.tasks ?? []).map((t) => ({ t: t.t, done: false })) }) })
+      await api('POST', '/api/events', { kind: e.kind, title: e.title, start: local(start), end: local(end), location: e.location, note: e.note, private: e.private, reminder: e.reminder, travel: e.travel, buffer: e.buffer, ...(e.picks?.length ? { picks: e.picks.map((p) => ({ task: p.task })) } : { tasks: (e.tasks ?? []).map((t) => ({ t: t.t, done: false })) }) })
       toast(`Kopiert auf ${where}`)
     } else {
       const old = { start: e.start, end: e.end }

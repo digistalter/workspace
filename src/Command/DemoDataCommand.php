@@ -76,18 +76,15 @@ final class DemoDataCommand extends Command
             if (isset($opt['private'])) { $x->setPrivate(true); }
             if (isset($opt['repeat'])) { $x->setRepeat($opt['repeat']); }
             $this->em->persist($x);
-            // Arbeitsblock mit einer Aufgabe (fällig am Tag des Blocks), die Schritte darin gewählt
+            // Arbeitsblock mit mehreren Aufgaben (fällig am Tag des Blocks)
             if ('task' === $kind) {
-                $t = new Task($o, $o, $title);
-                $t->setSchedule('due', $at($day, '00:00'));
-                $t->setItems(array_map(static fn ($i) => ['t' => $i['t']], $opt['tasks'] ?? []));
-                foreach ($opt['tasks'] ?? [] as $i => $item) {
-                    if ($item['done']) { $t->check($i, true); }
+                foreach ($opt['tasks'] ?? [] as $item) {
+                    $t = new Task($o, $o, $item['t']);
+                    $t->setSchedule('due', $at($day, '00:00'));
+                    if ($item['done']) { $t->check(true); }
+                    $this->em->persist($t);
+                    $this->em->persist(new \App\Entity\BlockTask($x, $t, isset($opt['repeat']) ? $at($day, '00:00')->setTime(0, 0) : null));
                 }
-                $this->em->persist($t);
-                $p = new \App\Entity\BlockTask($x, $t, isset($opt['repeat']) ? $at($day, '00:00')->setTime(0, 0) : null);
-                $p->setSteps(array_column($t->getItems(), 'id'));
-                $this->em->persist($p);
             }
 
             return $x;

@@ -54,7 +54,7 @@ const hasAll = (hay: string) => term.value.split(/\s+/).every((w) => hay.toLower
 const groups = computed(() => {
   const acc = account()
   const s = term.value.length >= 2
-  const ta: Item[] = (s ? tk.list.filter((x) => hasAll(x.title + ' ' + x.note + ' ' + x.items.map((i) => i.t).join(' '))) : []).slice(0, 8).map((x) => ({ kind: 'task', key: 't' + x.id, title: x.title, sub: x.done ? 'Erledigt' : when(x), meta: '', color: '#2f8a5f', icon: 'tasks',
+  const ta: Item[] = (s ? tk.list.filter((x) => hasAll(x.title + ' ' + x.note)) : []).slice(0, 8).map((x) => ({ kind: 'task', key: 't' + x.id, title: x.title, sub: x.done ? 'Erledigt' : when(x), meta: '', color: '#2f8a5f', icon: 'tasks',
     go: () => { close(); router.push({ path: '/aufgaben', query: { id: x.id } }) } }))
   const ct: Item[] = (s ? contacts.value.filter((x) => hasAll(x.name + ' ' + x.company + ' ' + x.address + ' ' + x.phone)) : []).slice(0, 8).map((x) => ({ kind: 'contact', key: 'c' + x.id, title: x.name, sub: x.company || x.phone, meta: '', color: colorFor(x.name), letter: x.name[0]?.toUpperCase(),
     go: () => { close(); spot.contact = x.id; router.push('/kontakte') } }))

@@ -21,37 +21,10 @@ final class Blocks
 
     public function __construct(private readonly EntityManagerInterface $em) {}
 
-    /**
-     * Schritte, die ich in einen Block nehmen kann: meine eigenen (angenommen) und die ohne Person,
-     * wenn die Aufgabe mir gehört und angenommen ist.
-     *
-     * @return list<int>
-     */
-    public static function myStepIds(Task $t, Member $me): array
-    {
-        $mineTask = $t->getAssignee() === $me && $t->isAccepted();
-        $out = [];
-        foreach ($t->getItems() as $x) {
-            if (($x['who'] === $me->getId() && $x['ok']) || (null === $x['who'] && $mineTask)) {
-                $out[] = $x['id'];
-            }
-        }
-
-        return $out;
-    }
-
-    /** Steht die Aufgabe (oder ein Schritt davon) in meinem Backlog? */
+    /** Steht die Aufgabe in meinem Backlog? Offen, mir zugeteilt und angenommen */
     public static function inBacklog(Task $t, Member $me): bool
     {
-        if ($t->isDone()) {
-            return false;
-        }
-        if ([] === $t->getItems()) {
-            return $t->getAssignee() === $me && $t->isAccepted();
-        }
-        $open = array_column(array_filter($t->getItems(), static fn ($x) => !$x['done']), 'id');
-
-        return [] !== array_intersect($open, self::myStepIds($t, $me));
+        return !$t->isDone() && $t->getAssignee() === $me && $t->isAccepted();
     }
 
     /**
@@ -95,11 +68,11 @@ final class Blocks
     }
 
     /**
-     * Für den Kalender: die gewählten Aufgaben mit Schritten und die einzelnen Punkte zum Zählen (erledigt/gesamt).
+     * Für den Kalender: die gewählten Aufgaben und die Punkte zum Zählen (erledigt/gesamt).
      *
      * @param list<BlockTask> $picks
      *
-     * @return array{picks: list<array<string, mixed>>, tasks: list<array{t: string, done: bool, who: int|null}>}
+     * @return array{picks: list<array{task: int|null, title: string, done: bool}>, tasks: list<array{t: string, done: bool}>}
      */
     public static function json(array $picks): array
     {
@@ -107,20 +80,8 @@ final class Blocks
         $flat = [];
         foreach ($picks as $p) {
             $t = $p->getTask();
-            if ([] === $t->getItems()) {
-                $out[] = ['task' => $t->getId(), 'title' => $t->getTitle(), 'done' => $t->isDone(), 'steps' => []];
-                $flat[] = ['t' => $t->getTitle(), 'done' => $t->isDone(), 'who' => null];
-                continue;
-            }
-            $steps = $p->stepItems();
-            if (!$steps) {
-                continue;
-            }
-            $out[] = ['task' => $t->getId(), 'title' => $t->getTitle(), 'done' => !\in_array(false, array_column($steps, 'done'), true),
-                'steps' => array_map(static fn ($x) => ['id' => $x['id'], 't' => $x['t'], 'done' => $x['done'], 'who' => $x['who']], $steps)];
-            foreach ($steps as $x) {
-                $flat[] = ['t' => $x['t'], 'done' => $x['done'], 'who' => $x['who']];
-            }
+            $out[] = ['task' => $t->getId(), 'title' => $t->getTitle(), 'done' => $t->isDone()];
+            $flat[] = ['t' => $t->getTitle(), 'done' => $t->isDone()];
         }
 
         return ['picks' => $out, 'tasks' => $flat];
@@ -136,7 +97,7 @@ final class Blocks
      * Auswahl eines Blocks (für einen Termin) ersetzen. Erlaubt ist, was im eigenen Backlog steht;
      * was schon im Block war, darf bleiben, auch wenn es inzwischen erledigt ist.
      *
-     * @param mixed $picks list<array{task: int, steps?: list<int>|null}>
+     * @param mixed $picks list<int|array{task: int}>
      */
     public function set(Event $e, ?string $occ, mixed $picks, Member $me): void
     {
@@ -148,7 +109,7 @@ final class Blocks
         $before = null === $e->getId() ? [] : (null !== $keyStr && '' !== $e->getRepeat() ? $this->forOcc($e, $keyStr) : array_values(array_filter($this->all($e), static fn (BlockTask $p) => $p->getOcc()?->format('Y-m-d') === $keyStr)));
         $had = [];
         foreach ($before as $p) {
-            $had[(int) $p->getTask()->getId()] = $p->getSteps() ?? [];
+            $had[(int) $p->getTask()->getId()] = true;
         }
         // Bisherige Auswahl dieses Termins entfernen (die der ganzen Serie bleibt für die anderen Termine)
         foreach ($this->all($e) as $p) {
@@ -170,15 +131,6 @@ final class Blocks
                 continue;
             }
             $p = new BlockTask($e, $t, $key);
-            if ([] !== $t->getItems()) {
-                $allowed = array_values(array_unique([...self::myStepIds($t, $me), ...($had[$id] ?? [])]));
-                $want = \is_array($x) && \is_array($x['steps'] ?? null) ? array_map('intval', $x['steps']) : self::openSteps($t, $me);
-                $steps = array_values(array_intersect($want, $allowed));
-                if (!$steps) {
-                    continue;
-                }
-                $p->setSteps($steps);
-            }
             if (!$kept) {
                 $t->addLog('plan', $me, $e->getStartsAt()->format($e->isAllDay() ? 'Y-m-d' : 'Y-m-d\TH:i'));
             }
@@ -190,37 +142,16 @@ final class Blocks
         }
     }
 
-    /** @return list<int> meine offenen Schritte (vorausgewählt beim Hinzufügen) */
-    public static function openSteps(Task $t, Member $me): array
-    {
-        $mine = self::myStepIds($t, $me);
-
-        return array_values(array_map(static fn ($x) => $x['id'], array_filter($t->getItems(), static fn ($x) => !$x['done'] && \in_array($x['id'], $mine, true))));
-    }
-
-    /** Im Block abhaken: eine Aufgabe ohne Schritte oder einen gewählten Schritt */
-    public function check(Event $e, string $occ, int $task, ?int $step, Member $me, ?bool $value = null): bool
+    /** Im Block abhaken */
+    public function check(Event $e, string $occ, int $task, Member $me, ?bool $value = null): bool
     {
         foreach ($this->forOcc($e, $occ) as $p) {
             $t = $p->getTask();
-            if ($t->getId() !== $task) {
-                continue;
-            }
-            if (null === $step) {
-                if ([] !== $t->getItems() || !$t->mayCheck($me, 'all')) {
-                    return false;
-                }
-                $t->check('all', $value, $me);
+            if ($t->getId() === $task && $t->mayCheck($me)) {
+                $t->check($value, $me);
 
                 return true;
             }
-            $i = $t->stepIndex($step);
-            if (null === $i || !\in_array($step, $p->getSteps() ?? [], true) || !$t->mayCheck($me, $i)) {
-                return false;
-            }
-            $t->check($i, $value, $me);
-
-            return true;
         }
 
         return false;
@@ -230,9 +161,7 @@ final class Blocks
     public function moveOcc(Event $from, string $occ, Event $to): void
     {
         foreach ($this->forOcc($from, $occ) as $p) {
-            $copy = new BlockTask($to, $p->getTask());
-            $copy->setSteps($p->getSteps());
-            $this->em->persist($copy);
+            $this->em->persist(new BlockTask($to, $p->getTask()));
             if (null !== $p->getOcc()) {
                 $this->em->remove($p);
             }

@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
 import Icon from '../components/Icon.vue'
 import IconButton from '../components/IconButton.vue'
 import AppDialog from '../components/AppDialog.vue'
 import { api, avStyle, state, toast } from '../api'
 import { ARTEN, cal, color, dayLabel, dez, dur, icon, load, member, parse, type BlockPick } from './store'
-import { loadTasks, taskLink } from './tasks'
+import { loadTasks } from './tasks'
 
 const e = computed(() => cal.ev!)
 const del = ref(false)
@@ -31,14 +30,14 @@ const vacDays = computed(() => Object.values(e.value.vacationDays ?? {}).reduce(
 
 async function rsvp(s: string) { await api('POST', `/api/events/${e.value.id}/rsvp`, { status: s }); load() }
 async function task(i: number) { const r = await api<{ tasks: any[] }>('POST', `/api/events/${e.value.id}/task`, { index: i, occ: e.value.occ }); e.value.tasks = r.tasks; load() }
-/** Arbeitsblock: Aufgabe oder Schritt abhaken */
-async function pick(p: BlockPick, step?: number) {
+/** Arbeitsblock: Aufgabe abhaken */
+async function pick(p: BlockPick) {
   try {
-    const r = await api<{ tasks: any[]; picks: BlockPick[] }>('POST', `/api/events/${e.value.id}/task`, { task: p.task, ...(step ? { step } : {}), occ: e.value.occ })
+    const r = await api<{ tasks: any[]; picks: BlockPick[] }>('POST', `/api/events/${e.value.id}/task`, { task: p.task, occ: e.value.occ })
     e.value.tasks = r.tasks; e.value.picks = r.picks; load(); loadTasks()
   } catch (err) { toast((err as Error).message) }
 }
-const blockPicks = (x: { picks?: BlockPick[] }) => (x.picks ?? []).map((p) => ({ task: p.task, steps: p.steps.length ? p.steps.map((s) => s.id) : null }))
+const blockPicks = (x: { picks?: BlockPick[] }) => (x.picks ?? []).map((p) => ({ task: p.task }))
 async function dismiss() { await api('POST', `/api/events/${e.value.id}/dismiss`); cal.ev = null; toast('Entfernt'); load() }
 function edit() { cal.edit = { ...e.value }; cal.ev = null }
 async function remove(scope = 'all') {
@@ -54,8 +53,6 @@ async function copySub() {
   await api('POST', '/api/events', { kind: 'event', title: x.title, start: x.allDay ? x.start.slice(0, 10) : x.start, end: x.allDay ? x.end.slice(0, 10) : x.end, allDay: x.allDay, location: x.location })
   toast('In deinen Kalender kopiert'); cal.ev = null; load()
 }
-const router = useRouter()
-function showTask(id: number) { cal.ev = null; router.push(taskLink(id)) }
 async function duplicate() {
   const x = e.value
   await api('POST', '/api/events', { kind: x.kind, title: x.title, start: x.start, end: x.end, allDay: x.allDay, location: x.location, note: x.note, private: x.private, free: x.free, reminder: x.reminder, travel: x.travel, buffer: x.buffer, ...(x.picks?.length ? { picks: blockPicks(x) } : { tasks: (x.tasks ?? []).map((t) => ({ t: t.t, done: false })) }) })
@@ -99,11 +96,7 @@ async function duplicate() {
       <div v-if="e.tasks?.length" class="tasks">
         <div class="tprog" :style="{ '--c': color(e), '--p': pc + '%' }"><span class="tring"><b>{{ pc }}%</b></span><div class="w"><span>{{ done === e.tasks.length ? 'Alles erledigt' : `${done} von ${e.tasks.length} erledigt` }}<small v-if="done < e.tasks.length"> · {{ e.tasks.length - done === 1 ? 'noch eine' : 'noch ' + (e.tasks.length - done) }}</small></span></div></div>
         <template v-if="e.picks?.length">
-          <template v-for="p in e.picks" :key="p.task">
-            <div v-if="p.steps.length" class="tgrp"><button type="button" class="link" :disabled="!e.host" @click="showTask(p.task)">{{ p.title }}</button></div>
-            <button v-if="!p.steps.length" type="button" class="titem" :class="{ done: p.done }" :disabled="!e.host" @click="pick(p)"><span class="cb" :class="{ on: p.done }"><Icon v-if="p.done" name="check" /></span>{{ p.title }}</button>
-            <button v-for="x in p.steps" :key="x.id" type="button" class="titem sub" :class="{ done: x.done }" :disabled="!e.host || (x.who != null && x.who !== state.me.id)" @click="pick(p, x.id)"><span class="cb" :class="{ on: x.done }"><Icon v-if="x.done" name="check" /></span>{{ x.t }}</button>
-          </template>
+          <button v-for="p in e.picks" :key="p.task" type="button" class="titem" :class="{ done: p.done }" :disabled="!e.host" @click="pick(p)"><span class="cb" :class="{ on: p.done }"><Icon v-if="p.done" name="check" /></span>{{ p.title }}</button>
         </template>
         <button v-for="(t, i) in e.picks?.length ? [] : e.tasks" :key="i" type="button" class="titem" :class="{ done: t.done }" :disabled="!e.host" @click="task(i)"><span class="cb" :class="{ on: t.done }"><Icon v-if="t.done" name="check" /></span>{{ t.t }}</button>
       </div>
