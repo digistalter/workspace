@@ -87,7 +87,7 @@ async function remove() {
 
 <template>
   <div class="cdetail tdet tpldet">
-    <div class="rtool"><IconButton class="cback" icon="back" title="Zurück" @click="emit('close')" /><span class="rtt">Vorlagen</span><span style="flex:1"></span></div>
+    <div class="rtool"><IconButton class="cback" icon="back" title="Zurück" @click="emit('close')" /><span class="rtt">Vorlagen</span><span style="flex:1"></span><IconButton class="cclose" icon="x" title="Schließen (Esc)" @click="emit('close')" /></div>
     <div class="tdgrid">
       <div class="tdtitle">
         <span class="tplic big"><Icon name="copy" /></span>

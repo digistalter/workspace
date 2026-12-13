@@ -237,7 +237,7 @@ async function remove() {
 
 <template>
   <div class="cdetail tdet">
-    <div class="rtool"><IconButton class="cback" icon="back" title="Zurück" @click="emit('close')" /><span class="rtt">{{ back }}</span><span style="flex:1"></span></div>
+    <div class="rtool"><IconButton class="cback" icon="back" title="Zurück" @click="emit('close')" /><span class="rtt">{{ back }}</span><span style="flex:1"></span><IconButton class="cclose" icon="x" title="Schließen (Esc)" @click="emit('close')" /></div>
     <div class="tdgrid">
       <div class="tdtitle">
         <button type="button" class="cb" :class="{ on: t?.done }" :disabled="!t || !mayCheck(t, 'all') || mePending" :title="t?.done ? 'Wieder öffnen' : 'Erledigt'" @click="toggleAll"><Icon name="check" /></button>

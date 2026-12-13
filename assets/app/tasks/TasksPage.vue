@@ -1,13 +1,13 @@
-<!-- Aufgaben: links die Ansichten (Meine, Vergeben, Vorlagen, Erledigt, Team), in der Mitte die Liste, rechts die geöffnete Aufgabe oder Vorlage -->
+<!-- Aufgaben: links die Ansichten (Meine, Vergeben, Vorlagen, Erledigt, Team), rechts die Tabelle; eine geöffnete Aufgabe oder Vorlage schiebt sich als Leiste von rechts darüber -->
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Icon from '../components/Icon.vue'
 import { spot } from '../search'
 import IconButton from '../components/IconButton.vue'
 import { avStyle, pref, state, toast } from '../api'
-import { cal, load as loadCal, member } from '../cal/store'
-import { checkTask, doneTasks, groupTasks, isGiven, isMine, loadTasks, loadTemplates, mayCheck, needsMe, seenTask, tk, when, type Task, type TaskGroup, type Template } from '../cal/tasks'
+import { addDays, cal, load as loadCal, member, ymd } from '../cal/store'
+import { checkTask, doneTasks, groupTasks, isGiven, isMine, loadTasks, loadTemplates, mayCheck, needsMe, seenTask, short, tk, type Task, type TaskGroup, type Template } from '../cal/tasks'
 import TaskDetail from './TaskDetail.vue'
 import TemplateDetail from './TemplateDetail.vue'
 
@@ -84,40 +84,52 @@ function fromRoute() {
   select(t)
 }
 watch(() => route.query, () => { if (tk.loaded && (route.query.neu || (route.query.id && Number(route.query.id) !== selId.value))) fromRoute() })
-// Breite Ansicht: immer ein Eintrag geöffnet, sonst der erste der Liste (am Handy bleibt die Liste stehen)
-function pickFirst() {
-  if (!tk.loaded || draft.value || tplDraft.value || route.query.neu || !window.matchMedia('(min-width: 761px)').matches) return
-  if (view.value === 'tpl') { if (!selTpl.value && tk.templates.length) openTpl(tk.templates[0]); return }
-  const flat = groups.value.flatMap((g) => g.list)
-  if (sel.value && flat.includes(sel.value)) return
-  if (flat.length) select(flat[0])
-}
-watch(() => [tk.loaded, view.value, selId.value, selTpl.value, draft.value, tplDraft.value, tk.templates.length, groups.value.map((g) => g.list.length).join()], () => pickFirst(), { flush: 'post' })
+// Esc schließt die Leiste
+function closeAll() { if (selTpl.value || tplDraft.value) closeTpl(); else close() }
+function onKey(e: KeyboardEvent) { if (e.key === 'Escape' && (sel.value || draft.value || selTpl.value || tplDraft.value) && !(e.target as HTMLElement)?.closest?.('.menu, .dlg')) closeAll() }
+onMounted(() => window.addEventListener('keydown', onKey))
+onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
+
+// Gruppen zu- und Schritte aufklappen
+const shut = ref<string[]>([])
+const open = ref<number[]>([])
+const fold = (k: string) => { shut.value = shut.value.includes(k) ? shut.value.filter((x) => x !== k) : [...shut.value, k] }
+const expand = (id: number) => { open.value = open.value.includes(id) ? open.value.filter((x) => x !== id) : [...open.value, id] }
 
 const doneN = (t: Task) => t.items.filter((x) => x.done).length
-const showAssignee = (t: Task) => !state.single && view.value === 'given' || view.value === 'done' || (t.assignee !== state.me.id && typeof view.value !== 'number')
-/** Wer beteiligt ist, als Gesichter: bei neuer Zuteilung von wem, sonst zuständig und Personen an Schritten (ohne mich in „Meine“) */
-function faces(t: Task) {
-  if (state.single) return { list: [], more: 0, label: '' }
-  let ids: number[]
-  if (needsMe(t)) ids = [t.owner]
-  else {
-    ids = [...new Set([t.assignee, ...t.items.map((x) => x.who).filter((x): x is number => x != null)])]
-    if (!showAssignee(t)) ids = ids.filter((id) => id !== state.me.id && id !== t.assignee)
-  }
-  const ms = ids.map((id) => member(id)).filter((m): m is NonNullable<typeof m> => !!m)
-  const label = (needsMe(t) ? 'Von ' : '') + ms.map((m) => (m.id === state.me.id ? 'dir' : m.first)).join(', ')
-  return { list: ms.slice(0, ms.length > 4 ? 3 : 4), more: ms.length > 4 ? ms.length - 3 : 0, label }
-}
 async function toggle(t: Task) {
   const was = t.done
   const r = await checkTask(t, 'all')
   if (r) toast(was ? 'Wieder offen' : 'Erledigt', async () => { await checkTask(r, 'all') })
 }
-const sub = (t: Task) => {
-  if (needsMe(t)) return t.assignee === state.me.id && !t.accepted ? 'Annehmen oder ablehnen' : 'Schritt annehmen oder ablehnen'
-  if (t.stale && t.mode === 'open') return `seit ${t.stale} Wochen offen`
-  return when(t)
+const fmtMin = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`
+/** Status für die Tabelle: neu (wartet auf Antwort), überfällig, in Arbeit (schon Schritte erledigt oder Zeit erfasst), offen, erledigt */
+function status(t: Task): { k: string; label: string } {
+  if (t.done) return { k: 'ok', label: 'Erledigt' }
+  if (needsMe(t) || (t.assignee !== state.me.id && !t.accepted)) return { k: 'new', label: needsMe(t) ? 'Neu' : 'Wartet' }
+  if (t.late) return { k: 'late', label: 'Überfällig' }
+  if (doneN(t) > 0 || (t.spent ?? 0) > 0) return { k: 'run', label: 'In Arbeit' }
+  return { k: 'open', label: 'Offen' }
+}
+function dueText(t: Task) {
+  if (t.done) return t.doneAt ? short(t.doneAt.slice(0, 10)) : '–'
+  if (t.mode === 'open' || !t.due) return '–'
+  if (t.due === ymd(new Date())) return 'Heute'
+  if (t.due === ymd(addDays(new Date(), 1))) return 'Morgen'
+  return short(t.due)
+}
+/** Personen: zuständig und an Schritten beteiligt, bei neuer Zuteilung von wem */
+function people(t: Task) {
+  if (state.single) return { list: [], more: 0, label: '' }
+  const ids = needsMe(t) ? [t.owner] : [...new Set([t.assignee, ...t.items.map((x) => x.who).filter((x): x is number => x != null)])]
+  const ms = ids.map((id) => member(id)).filter((m): m is NonNullable<typeof m> => !!m)
+  const label = (needsMe(t) ? 'Von ' : '') + ms.map((m) => (m.id === state.me.id ? 'dir' : m.first)).join(', ')
+  return { list: ms.slice(0, ms.length > 4 ? 3 : 4), more: ms.length > 4 ? ms.length - 3 : 0, label }
+}
+/** Kurzinfo der Gruppe: Summe der erfassten Zeit */
+function gsum(g: TaskGroup) {
+  const m = g.list.reduce((a, t) => a + (t.spent ?? 0), 0)
+  return m ? fmtMin(m) + ' Std. erfasst' : ''
 }
 </script>
 
@@ -144,42 +156,70 @@ const sub = (t: Task) => {
       </template>
     </nav>
 
-    <div class="clist tlist">
+    <div class="tmain">
       <div class="cseg" :class="{ four: !state.single }"><span class="vseg">
         <button type="button" :class="{ on: view === 'mine' || typeof view === 'number' }" @click="setView('mine')">{{ state.single ? 'Offen' : 'Meine' }}<i v-if="counts.mine" class="vcount" :class="{ new: counts.fresh }">{{ counts.mine }}</i></button>
         <button v-if="!state.single" type="button" :class="{ on: view === 'given' }" @click="setView('given')">Vergeben<i v-if="counts.given" class="vcount">{{ counts.given }}</i></button>
         <button type="button" :class="{ on: view === 'tpl' }" @click="setView('tpl')">Vorlagen</button>
         <button type="button" :class="{ on: view === 'done' }" @click="setView('done')">Erledigt</button>
       </span></div>
-      <template v-if="view === 'tpl'">
-        <div class="ngroup">
-          <div v-for="x in tk.templates" :key="x.id" class="trw tplr" :class="{ on: selTpl?.id === x.id }" @click="openTpl(x)">
-            <span class="tplic"><Icon name="copy" /></span>
-            <div class="w"><b>{{ x.title }}</b><small>{{ x.items.length ? x.items.length === 1 ? '1 Schritt' : x.items.length + ' Schritte' : 'Ohne Schritte' }}</small></div>
-          </div>
+
+      <div v-if="view === 'tpl'" class="ttable tpls">
+        <div v-if="tk.templates.length" class="tth"><span></span><span>Vorlage</span><span>Schritte</span></div>
+        <div v-for="x in tk.templates" :key="x.id" class="ttr" :class="{ on: selTpl?.id === x.id }" @click="openTpl(x)">
+          <span class="tplic"><Icon name="copy" /></span>
+          <div class="tn"><span class="tt">{{ x.title }}</span></div>
+          <span class="tmut">{{ x.items.length || '–' }}</span>
         </div>
         <div v-if="!tk.templates.length" class="empty" style="height:240px"><Icon name="copy" /><b>Keine Vorlagen</b><span>Für Abläufe, die immer wieder gleich sind. Jede Aufgabe lässt sich über „Mehr“ als Vorlage speichern.</span></div>
-      </template>
-      <template v-for="g in groups" :key="g.key">
-        <div class="ngh tgh2" :class="'g-' + g.key">{{ g.name }} <small>{{ g.list.length }}</small></div>
-        <div class="ngroup">
-          <div v-for="t in g.list" :key="t.id" class="trw" :class="{ on: t.id === selId, done: t.done }" @click="select(t)">
-            <button type="button" class="cb" :class="{ on: t.done }" :title="t.done ? 'Wieder öffnen' : 'Erledigt'" :disabled="!mayCheck(t, 'all') || needsMe(t)" @click.stop="toggle(t)"><Icon name="check" /></button>
-            <div class="w">
-              <b><i v-if="t.unseen" class="tnew" :class="t.unseen.k"></i>{{ t.title }}</b>
-              <small :class="{ latetxt: t.late }">{{ sub(t) }}</small>
-            </div>
-            <span v-if="faces(t).list.length" class="nfaces tfaces" :title="faces(t).label"><i v-for="m in faces(t).list" :key="m.id" :style="avStyle(m)">{{ m.name[0] }}</i><i v-if="faces(t).more" class="more">+{{ faces(t).more }}</i></span>
-            <em v-if="t.items.length" class="tcount">{{ doneN(t) }}/{{ t.items.length }}</em>
+      </div>
+
+      <div v-else-if="groups.length" class="ttable">
+        <div class="tth"><span></span><span>Aufgabe</span><span>Status</span><span>{{ state.single ? '' : 'Personen' }}</span><span>Fällig</span><span>Aufwand</span></div>
+        <template v-for="g in groups" :key="g.key">
+          <div class="ttg" :class="'g-' + g.key" @click="fold(g.key)">
+            <Icon name="chev" :class="{ shut: shut.includes(g.key) }" /><i class="gbar"></i><b>{{ g.name }}</b><small>{{ g.list.length }}</small><span v-if="gsum(g)" class="gsum">{{ gsum(g) }}</span>
           </div>
-        </div>
-      </template>
-      <div v-if="tk.loaded && view !== 'tpl' && !groups.length" class="empty" style="height:220px"><Icon name="check" /><b>{{ empty }}</b></div>
+          <template v-if="!shut.includes(g.key)">
+            <template v-for="t in g.list" :key="t.id">
+              <div class="ttr" :class="{ on: t.id === selId, done: t.done }" @click="select(t)">
+                <button type="button" class="cb round" :class="{ on: t.done }" :title="t.done ? 'Wieder öffnen' : 'Erledigt'" :disabled="!mayCheck(t, 'all') || needsMe(t)" @click.stop="toggle(t)"><Icon name="check" /></button>
+                <div class="tn">
+                  <span v-if="!t.items.length" class="tx"></span>
+                  <button v-else type="button" class="tx" :class="{ open: open.includes(t.id) }" :title="open.includes(t.id) ? 'Schritte ausblenden' : 'Schritte zeigen'" @click.stop="expand(t.id)"><Icon name="chev" /></button>
+                  <span class="tt"><i v-if="t.unseen" class="tnew" :class="t.unseen.k"></i>{{ t.title }}</span>
+                  <span v-if="t.items.length" class="tbadge" :title="doneN(t) + ' von ' + t.items.length + ' Schritten erledigt'"><Icon name="check" />{{ doneN(t) }}/{{ t.items.length }}</span>
+                  <span v-if="t.notes.length" class="tbadge" :title="t.notes.length === 1 ? '1 Notiz' : t.notes.length + ' Notizen'"><Icon name="doc" />{{ t.notes.length }}</span>
+                </div>
+                <span class="tst" :class="status(t).k"><i></i>{{ status(t).label }}</span>
+                <span class="tpp"><span v-if="people(t).list.length" class="nfaces" :title="people(t).label"><i v-for="m in people(t).list" :key="m.id" :style="avStyle(m)">{{ m.name[0] }}</i><i v-if="people(t).more" class="more">+{{ people(t).more }}</i></span></span>
+                <span class="tdue" :class="{ late: t.late && !t.done, tmut: t.mode === 'open' }">{{ dueText(t) }}</span>
+                <span class="tsp" :class="{ tmut: t.spent == null }">{{ t.spent == null ? '–' : fmtMin(t.spent) }}</span>
+              </div>
+              <template v-if="open.includes(t.id)">
+                <div v-for="(x, i) in t.items" :key="t.id + '-' + x.id" class="ttr sub" :class="{ done: x.done }" @click="select(t)">
+                  <span></span>
+                  <div class="tn">
+                    <button type="button" class="cb" :class="{ on: x.done }" :title="x.done ? 'Wieder öffnen' : 'Erledigt'" :disabled="!mayCheck(t, i) || !x.ok" @click.stop="checkTask(t, i)"><Icon name="check" /></button>
+                    <span class="tt">{{ x.t }}</span>
+                  </div>
+                  <span class="tst" :class="x.done ? 'ok' : !x.ok ? 'new' : 'open'"><i></i>{{ x.done ? 'Erledigt' : !x.ok ? 'Neu' : 'Offen' }}</span>
+                  <span class="tpp"><span v-if="x.who != null && member(x.who)" class="nfaces" :title="member(x.who)!.first"><i :style="avStyle(member(x.who)!)">{{ member(x.who)!.name[0] }}</i></span></span>
+                  <span></span>
+                  <span class="tsp tmut">{{ x.min == null ? '' : fmtMin(x.min) }}</span>
+                </div>
+              </template>
+            </template>
+          </template>
+        </template>
+      </div>
+      <div v-else-if="tk.loaded" class="empty" style="height:240px"><Icon name="check" /><b>{{ empty }}</b></div>
     </div>
 
-    <TemplateDetail v-if="selTpl || tplDraft" :key="tplDraft ? 'neu' : 'v' + selTpl?.id" :tpl="tplDraft ? null : selTpl" @close="closeTpl" @created="tplCreated" @used="tplUsed" />
-    <TaskDetail v-else-if="sel || draft" :key="draft ? 'neu' : String(selId)" :task="draft ? null : sel" :back="viewName" :assignee="typeof view === 'number' ? view : state.me.id" @close="close" @created="created" />
-    <div v-else class="tdidle"><div class="empty"><Icon :name="view === 'tpl' ? 'copy' : 'tasks'" /><b>{{ view === 'tpl' ? 'Keine Vorlage ausgewählt' : 'Keine Aufgabe ausgewählt' }}</b></div></div>
+    <aside v-if="selTpl || tplDraft || sel || draft" class="tdrawer">
+      <TemplateDetail v-if="selTpl || tplDraft" :key="tplDraft ? 'neu' : 'v' + selTpl?.id" :tpl="tplDraft ? null : selTpl" @close="closeTpl" @created="tplCreated" @used="tplUsed" />
+      <TaskDetail v-else :key="draft ? 'neu' : String(selId)" :task="draft ? null : sel" :back="viewName" :assignee="typeof view === 'number' ? view : state.me.id" @close="close" @created="created" />
+    </aside>
     <button type="button" class="fab cfab tfab" :title="newLabel" :aria-label="newLabel" @click="startNew"><Icon name="plus" /></button>
   </div>
 </template>
