@@ -18,6 +18,9 @@ trap 'rm -rf "$work"' EXIT
 dir="$work/workspace"
 
 git archive --format=tar --prefix=workspace/ HEAD | tar -x -C "$work"
+# Dateien früherer Versionen, die es nicht mehr gibt: werden nach einem Update vor dem Start gelöscht (config/obsolete.php)
+comm -23 <(git log --pretty=format: --name-only --diff-filter=A HEAD | grep -E '^(src|config|templates|migrations|translations|public|bin)/' | sort -u) \
+         <(git ls-files | sort -u) > "$dir/OBSOLETE"
 cd "$dir"
 
 # Oberfläche bauen

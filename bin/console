@@ -12,6 +12,7 @@ if (!is_file(dirname(__DIR__).'/vendor/autoload_runtime.php')) {
     throw new LogicException('Symfony Runtime is missing. Try running "composer require symfony/runtime".');
 }
 
+require dirname(__DIR__).'/config/obsolete.php';
 require_once dirname(__DIR__).'/vendor/autoload_runtime.php';
 
 return function (array $context) {

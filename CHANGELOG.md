@@ -30,6 +30,7 @@
 - **Homeoffice-Geschichte:** Vergangene Tage behalten ihre Homeoffice-Marke, auch wenn du deine festen Homeoffice-Tage später änderst. Vergangene Tage lassen sich im laufenden und im vorigen Jahr nachtragen. Die Geschichte beginnt mit diesem Update.
 - **Kein Resturlaub mehr:** Jedes Jahr beginnt mit den vollen Urlaubstagen, Resturlaub wird nicht übernommen. Das Feld „Resturlaub“ entfällt.
 - **Kalender-Einstellungen:** neu gegliedert in Arbeitszeit, Urlaub, Homeoffice und Erinnerungen. Urlaub und Homeoffice zeigen dieses und das vorige Jahr.
+- **Update ohne Reste:** Dateien, die es in der neuen Version nicht mehr gibt, löscht der erste Aufruf nach dem Update selbst. Bisher konnte eine übrig gebliebene Datei den ganzen Workspace mit einem Fehler anhalten.
 
 ## 1.0.10 – 10. Dezember 2026
 
